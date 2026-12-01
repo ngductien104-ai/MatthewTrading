@@ -24,3 +24,17 @@ def test_explicit_preset_name_accepts_spaces() -> None:
     prompt = "Use the investment committee preset for NVDA"
 
     assert swarm_tool._match_preset(prompt) == "investment_committee"
+
+
+def test_vietnamese_convertible_bond_request_uses_vietnam_preset() -> None:
+    prompt = "Phân tích trái phiếu chuyển đổi của một doanh nghiệp Việt Nam"
+
+    assert swarm_tool._match_preset(prompt) == "convertible_bond_team_VN"
+
+
+def test_explicit_vietnam_convertible_preset_builds_supported_variables() -> None:
+    prompt = "Dùng preset convertible_bond_team_VN để phân tích thương vụ TPCĐ HAH"
+
+    assert swarm_tool._match_preset(prompt) == "convertible_bond_team_VN"
+    variables = swarm_tool._build_variables("convertible_bond_team_VN", prompt)
+    assert variables == {"target": prompt, "goal": prompt}

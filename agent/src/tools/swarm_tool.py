@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 _POLL_INTERVAL_SECONDS = 5
 _MAX_WAIT_SECONDS = int(os.getenv("SWARM_TIMEOUT", "1800"))
 
-# Preset matching: (preset_name, keyword_patterns, weight_boost). Patterns match user intent (EN + ZH).
+# Preset matching: (preset_name, keyword_patterns, weight_boost). Patterns match user intent.
 _PRESET_KEYWORDS: list[tuple[str, list[str], float]] = [
     (
         "global_allocation_committee",
@@ -158,6 +158,18 @@ _PRESET_KEYWORDS: list[tuple[str, list[str], float]] = [
             "城投",
         ],
         0.9,
+    ),
+    (
+        "convertible_bond_team_VN",
+        [
+            "trái phiếu chuyển đổi",
+            "trai phieu chuyen doi",
+            r"\bTPCĐ\b",
+            r"\bTPCD\b",
+            r"(?:Vietnam|Việt Nam|Viet Nam|VN).{0,30}convertible",
+            r"convertible.{0,30}(?:Vietnam|Việt Nam|Viet Nam|VN)",
+        ],
+        1.1,
     ),
     (
         "convertible_bond_team",
@@ -377,7 +389,11 @@ def _match_preset(prompt: str) -> str:
     """
     normalized_prompt = re.sub(r"[\s-]+", "_", prompt.strip().lower())
     for preset_name, _, _ in _PRESET_KEYWORDS:
-        if re.search(rf"(?<![a-z0-9]){re.escape(preset_name)}(?![a-z0-9])", normalized_prompt):
+        normalized_preset_name = preset_name.lower()
+        if re.search(
+            rf"(?<![a-z0-9]){re.escape(normalized_preset_name)}(?![a-z0-9])",
+            normalized_prompt,
+        ):
             return preset_name
 
     scores: dict[str, float] = {}
@@ -553,6 +569,10 @@ def _build_variables(preset_name: str, prompt: str) -> dict[str, str]:
             "market": "A-share convertible bonds",
             "goal": g,
             "strategy_type": _extract_strategy_type(prompt),
+        },
+        "convertible_bond_team_VN": {
+            "target": g,
+            "goal": g,
         },
         "fundamental_research_team": {"target": g, "market": market},
         "commodity_research_team": {"commodity": "gold", "horizon": "3 months"},

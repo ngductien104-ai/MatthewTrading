@@ -75,6 +75,12 @@ NETWORK_ENV = "VIBE_TRADING_CODEX_NETWORK"
 #: that may act without asking is the operator's decision, not this module's.
 CLAUDE_PERMISSION_ENV = "VIBE_TRADING_CLAUDE_PERMISSION_MODE"
 
+# Optional comma-separated allowlist for non-interactive Claude workers. This
+# lets an operator permit read/search/report tools without resorting to the
+# all-or-nothing bypassPermissions mode.
+CLAUDE_ALLOWED_TOOLS_ENV = "VIBE_TRADING_CLAUDE_ALLOWED_TOOLS"
+CLAUDE_RESTRICTED_ENV = "VIBE_TRADING_CLAUDE_RESTRICTED"
+
 #: Fallback when an agent spec declares no timeout of its own.
 DEFAULT_TIMEOUT_SECONDS = 1800
 
@@ -175,7 +181,33 @@ def _claude_command(permission_mode: str = "") -> list[str]:
     mode = (permission_mode or os.getenv(CLAUDE_PERMISSION_ENV) or "").strip()
     if mode:
         cmd += ["--permission-mode", mode]
+    allowed_tools = (os.getenv(CLAUDE_ALLOWED_TOOLS_ENV) or "").strip()
+    if allowed_tools:
+        cmd += ["--allowedTools", allowed_tools]
+    if (os.getenv(CLAUDE_RESTRICTED_ENV) or "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }:
+        cmd.append("--restricted")
     return cmd
+
+
+def _claude_result_payload(stdout: str) -> dict[str, Any]:
+    """Return the last ``type == "result"`` object claude printed, or ``{}``."""
+    payload: dict[str, Any] = {}
+    for raw in stdout.splitlines():
+        line = raw.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            candidate = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(candidate, dict) and candidate.get("type") == "result":
+            payload = candidate
+    return payload
 
 
 def parse_claude_result(stdout: str) -> tuple[int, int, str, int, float]:
@@ -198,17 +230,7 @@ def parse_claude_result(stdout: str) -> tuple[int, int, str, int, float]:
     counting it is what made this branch's own token figures 225x too large --
     but it is returned to the caller through the event, not silently dropped.
     """
-    payload: dict[str, Any] = {}
-    for raw in stdout.splitlines():
-        line = raw.strip()
-        if not line.startswith("{"):
-            continue
-        try:
-            candidate = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        if isinstance(candidate, dict) and candidate.get("type") == "result":
-            payload = candidate
+    payload = _claude_result_payload(stdout)
     if not payload:
         return 0, 0, "", 0, 0.0
     usage = payload.get("usage") or {}
@@ -425,11 +447,20 @@ def run_subprocess_worker(
         },
     )
 
-    if completed.returncode != 0:
-        error_msg = (
-            f"{executor} exited {completed.returncode}: "
-            f"{(completed.stderr or '').strip()[:400]}"
-        )
+    # claude -p can exit 1 after a turn that finished cleanly, when a user
+    # plugin's SessionEnd hook is cancelled on shutdown. The JSON result is the
+    # authority on whether the work succeeded, so trust it over the exit code.
+    claude_payload = _claude_result_payload(completed.stdout) if executor == "claude" else {}
+    claude_ok = claude_payload.get("subtype") == "success" and not claude_payload.get("is_error")
+    if completed.returncode != 0 and not claude_ok:
+        detail = (completed.stderr or "").strip()
+        if claude_payload:
+            detail = (
+                f"{claude_payload.get('subtype')} "
+                f"api_error_status={claude_payload.get('api_error_status')}: "
+                f"{str(claude_payload.get('result') or '')[:300]} | {detail}"
+            )
+        error_msg = f"{executor} exited {completed.returncode}: {detail[:400]}"
         _emit(event_callback, "worker_failed", agent_id, task_id, {"error": error_msg})
         return WorkerResult(
             status="failed",
@@ -487,6 +518,8 @@ __all__ = [
     "NETWORK_ENV",
     "SANDBOX_ENV",
     "CLAUDE_PERMISSION_ENV",
+    "CLAUDE_ALLOWED_TOOLS_ENV",
+    "CLAUDE_RESTRICTED_ENV",
     "SUPPORTED_EXECUTORS",
     "build_contract_block",
     "configured_executor",

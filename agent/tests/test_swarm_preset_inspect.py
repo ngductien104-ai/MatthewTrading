@@ -47,6 +47,40 @@ def test_risk_committee_has_production_risk_workstreams() -> None:
     ]
 
 
+def test_vietnam_convertible_bond_preset_gates_on_verified_terms() -> None:
+    report = presets.inspect_preset("convertible_bond_team_VN")
+
+    assert report["valid"]
+    assert report["warnings"] == []
+    assert report["variables"] == ["goal", "target"]
+    assert report["layers"][0] == [
+        {"task_id": "task-terms", "agent_id": "terms_analyst"}
+    ]
+    assert report["layers"][1] == [
+        {"task_id": "task-credit", "agent_id": "credit_analyst"},
+        {"task_id": "task-equity", "agent_id": "equity_analyst"},
+        {"task_id": "task-option", "agent_id": "option_analyst"},
+    ]
+    assert report["layers"][-1] == [
+        {"task_id": "task-decision", "agent_id": "investment_chair"}
+    ]
+
+    preset_text = (
+        presets.PRESETS_DIR / "convertible_bond_team_VN.yaml"
+    ).read_text(encoding="utf-8")
+    assert "benchmark comparison against the CSI Convertible Bond Index" not in preset_text
+    assert "Top 30" not in preset_text
+    assert "DataPro" in preset_text
+    assert "HNX/CBIS" in preset_text
+    for unavailable_alias in (
+        "get_market_data",
+        "get_financial_statements",
+        "financial_rigor",
+        "report_audit",
+    ):
+        assert unavailable_alias not in preset_text
+
+
 def test_inspect_preset_reports_invalid_references(
     tmp_path: Path,
     monkeypatch,

@@ -15,7 +15,11 @@ from pathlib import Path
 import pytest
 
 from src.swarm.subprocess_worker import (
+    CLAUDE_ALLOWED_TOOLS_ENV,
+    CLAUDE_PERMISSION_ENV,
+    CLAUDE_RESTRICTED_ENV,
     EXECUTOR_ENV,
+    _claude_command,
     build_contract_block,
     configured_executor,
     parse_events,
@@ -52,6 +56,22 @@ class TestConfiguredExecutor:
 
         assert configured_executor() == ""
 
+
+class TestClaudeCommand:
+    def test_operator_can_allow_specific_tools_in_restricted_mode(self, monkeypatch):
+        monkeypatch.setenv(CLAUDE_PERMISSION_ENV, "dontAsk")
+        monkeypatch.setenv(CLAUDE_ALLOWED_TOOLS_ENV, "WebSearch,WebFetch,Read,Write")
+        monkeypatch.setenv(CLAUDE_RESTRICTED_ENV, "true")
+
+        command = _claude_command()
+
+        assert command[-5:] == [
+            "--permission-mode",
+            "dontAsk",
+            "--allowedTools",
+            "WebSearch,WebFetch,Read,Write",
+            "--restricted",
+        ]
 
 class TestParseEvents:
     def test_cached_input_tokens_are_not_added_to_the_total(self):
@@ -164,7 +184,7 @@ def task_bits():
 
 
 class TestRunSubprocessWorker:
-    def _invoke(self, monkeypatch, tmp_path, task_bits, completed, write_report=None):
+    def _invoke(self, monkeypatch, tmp_path, task_bits, completed, write_report=None, executor="codex"):
         agent, task = task_bits
         artifact_dir = tmp_path / "artifacts" / agent.id
 
@@ -175,7 +195,7 @@ class TestRunSubprocessWorker:
             return completed
 
         monkeypatch.setattr(subprocess, "run", fake_run)
-        monkeypatch.setenv(EXECUTOR_ENV, "codex")
+        monkeypatch.setenv(EXECUTOR_ENV, executor)
         return run_subprocess_worker(
             agent_spec=agent,
             task=task,
@@ -195,6 +215,37 @@ class TestRunSubprocessWorker:
         )
         assert result.status == "failed"
         assert "codex blew up" in result.error
+
+    def test_claude_exit_1_after_a_successful_result_is_not_a_failure(
+        self, monkeypatch, tmp_path, task_bits
+    ):
+        """A cancelled SessionEnd hook made claude exit 1 after finished work."""
+        payload = json.dumps(
+            {"type": "result", "subtype": "success", "is_error": False,
+             "result": "Report written.", "usage": {"input_tokens": 5, "output_tokens": 3}}
+        )
+        result = self._invoke(
+            monkeypatch, tmp_path, task_bits,
+            _Completed(returncode=1, stdout=payload, stderr="SessionEnd hook [x] failed: Hook cancelled"),
+            write_report="# Report\n\nVN-Index 1,280.5 (source: HOSE, 2026-10-07).\n",
+            executor="claude",
+        )
+        assert "exited" not in (result.error or "")
+
+    def test_claude_error_result_is_a_failure_naming_the_api_error(
+        self, monkeypatch, tmp_path, task_bits
+    ):
+        payload = json.dumps(
+            {"type": "result", "subtype": "error_during_execution", "is_error": True,
+             "api_error_status": 529, "result": "Overloaded"}
+        )
+        result = self._invoke(
+            monkeypatch, tmp_path, task_bits,
+            _Completed(returncode=1, stdout=payload, stderr="Hook cancelled"),
+            executor="claude",
+        )
+        assert result.status == "failed"
+        assert "529" in result.error and "Overloaded" in result.error
 
     def test_a_hollow_report_fails_the_contract(
         self, monkeypatch, tmp_path, task_bits

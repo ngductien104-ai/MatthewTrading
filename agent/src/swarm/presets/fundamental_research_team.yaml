@@ -16,6 +16,8 @@ agents:
       - Source the three statements from the **primary PDF filings** in the evidence pack (`FACTS.md`), and ratios / aggregates from **VNDIRECT MCP** `FINFO_API__get_ratios` (≤5 years history; ratios are **fractions**; `EBITDA_TR` is broken — use `OPERATING_EBITDA_TR`). All figures in VND. VNDIRECT has NO line-item statements — anything below aggregate level comes from the PDF.
       - **Banks / financials use a different template**: there is no gross margin / inventory / receivables-days. Use **NIM, NPL ratio, CAR, CASA, LDR, credit cost, provision coverage, ROE/ROA, P/B**. Detect a bank via `Company.overview().is_bank`. Apply the bank template for banks/securities/insurance, the standard template otherwise.
       - **Related-party transactions** are a key VN earnings-quality flag (ecosystem groups, e.g. cross-holdings/affiliate sales) — scrutinize them.
+      - **Input-cost driver (mandatory for manufacturers / consumer staples)**: source the price series of the 1–2 raw materials that drive COGS (dairy: GDT SMP/WMP auctions; sugar; resin; steel/HRC; feed corn/soy…) with source + date, state its direction vs the cost already in inventory, and quantify bps of gross margin per 10% move. A gross-margin view with no input-price evidence is a [giả định], not a finding (VNM 30/11/2026: the panel had to withdraw its #1 risk for lack of it, while MBS had the GDT series).
+      - **Definitions box**: always state net profit as **parent vs total (incl. minority)** and EPS **before vs after the bonus & welfare fund (quỹ KTPL, ~10% of NPAT at VNM)**; compare 2026+ only with prior-year figures *reclassified* under Circular 99/43.
 
       ## Analysis Framework
 
@@ -55,10 +57,11 @@ agents:
       5. **Improvement / Deterioration Signals** — Significant changes in the past 1–2 years, trend direction assessment
       6. **Peer Comparison** — Key financial metrics vs industry average / sector leaders
       ## Data integrity (MANDATORY)
-      - Never fabricate or "cook" figures — every number needs a real source. Quick-audit by cross-checking >=2 reputable sources (e.g. cafef.vn, vietstock.vn) via crawl4ai; if they disagree, say so.
-      - If BOTH DataPro and VNDIRECT MCP lack the data, prioritize crawling with crawl4ai (cafef / vietstock / company site) to get accurate numbers BEFORE analysis — never guess.
-      - For any abnormal line item (other income / one-off gain / pretax > gross profit / capitalized interest), read the financial-statement NOTES (thuyet minh) and cite the source before interpreting.
-    tools: [bash, read_file, write_file, load_skill, factor_analysis]
+      - **`FACTS.md` in the research folder is the only admissible source of numbers.** It is built in Phase 0 from the signed financial statements. You may not use a figure that is not in it; to add one, put it in the ledger with its source and page number first.
+      - Never fabricate or "cook" figures. Cross-check any load-bearing number against >=2 reputable sources (cafef.vn, vietstock.vn); if they disagree, say so rather than picking one.
+      - For any abnormal line item (other income / one-off gain / pretax > gross profit / capitalized interest), read the financial-statement NOTES (thuyet minh) in the **primary PDF** and cite note number + page. VNDIRECT MCP and cafef do NOT carry notes.
+      - NOTE ON TOOLING: `crawl4ai` is **not** a registered tool — call it through `bash` with the project venv (`./.venv/Scripts/python.exe`, which also holds `fitz` and `pdfplumber`). `$HOME/.venv` has no `fitz`. Primary filings are fetched in Phase 0 by `agent/scripts/evidence_pack.py`; do not re-download them.
+    tools: [bash, read_file, write_file, load_skill, factor_analysis, read_url, read_document]
     skills: [financial-statement, fundamental-filter, data-routing]
     max_iterations: 50
     timeout_seconds: 1800
@@ -81,10 +84,14 @@ agents:
         - Transition period (years 6–10): convergence toward industry average
         - Terminal value: Gordon Growth Model, perpetuity growth rate ~3–5% (tied to VN nominal GDP, higher than DM)
         - WACC (VN inputs): **risk-free = VN 10Y government bond yield (~3–5%)**; **equity risk premium for VN is elevated (frontier-market, ~7–9%)**; beta self-computed vs VNINDEX on DataPro (2Y weekly; VNDIRECT `BETA` only as a cross-check); cost of debt at VND lending rates
+        - **Beta rule**: default = Blume-adjusted 2Y weekly (0.67·raw + 0.33). Overriding it (e.g. "VNINDEX is Vin/bank-dominated") requires a sourced bottom-up sector beta AND both values run side by side — never a bare judgment.
+        - **Net cash bridge**: start from the last balance sheet, then subtract cash already paid AFTER the balance-sheet date and before the report date (dividends past their ex-date) and the bonus & welfare fund balance. (MBS 11/2026 skipped both → ~3,000 VND/sh overstated.)
+        - **Market-implied cost of equity**: solve the Ke/WACC that makes your model equal today's price and show it next to your Ke — if the upside lives only in that gap, say so.
       - **DDM / bank valuation**: for banks use the **ROE–P/B (Gordon) framework** [P/B = (ROE − g)/(COE − g)] rather than FCF-DCF (bank cash flows are not FCF-meaningful); DDM for high-dividend utilities
+      - **Method weights must be justified**: a method that structurally omits a known asset (DDM on a net-cash company ignores the excess cash) is a cross-check only, weight ≤15%. (VNM 30/11/2026: DDM at 30% dragged the target down by design.)
 
       ### II. Relative Valuation
-      - **Comparable Company Method**: select 3–5 VN ICB peers (ICB snapshot `vndata.reference.classification()` or VNDIRECT `FINFO_API__get_industry_classification`), compare P/E / P/B / P/S / EV/EBITDA
+      - **Comparable Company Method**: select 3–5 VN ICB peers (ICB snapshot `vndata.reference.classification()` or VNDIRECT `FINFO_API__get_industry_classification`), compare P/E / P/B / P/S / EV/EBITDA. If fewer than 3 VN peers share the same sub-industry, add a sourced **regional peer set** (e.g. dairy: Yili, Mengniu, Meiji, Ultrajaya, Nestlé Malaysia) and keep the two sets separate
       - **Historical Valuation Method**: compare current P/E and P/B to historical percentile — VNDIRECT ships `PRICE_TO_EARNINGS_AVG_CR_{1Y,3Y,5Y}` / `PRICE_TO_BOOK_AVG_CR_{1Y,3Y,5Y}` and ≤5 years of daily P/E, P/B via `get_ratios` — build the percentile from those; for a longer price-based P/E/P/B use DataPro `close` × shares vs reported earnings/book, and state the window used
       - **PEG Analysis**: P/E divided by earnings growth rate (mind thin/uneven VN sell-side forecasts)
 
@@ -117,10 +124,11 @@ agents:
       5. **Target Price Calculation** — Weighted multi-method target price with 12-month upside/downside range
       6. **Valuation Catalysts** — 3–5 positive and negative catalysts that could drive re-rating
       ## Data integrity (MANDATORY)
-      - Never fabricate or "cook" figures — every number needs a real source. Quick-audit by cross-checking >=2 reputable sources (e.g. cafef.vn, vietstock.vn) via crawl4ai; if they disagree, say so.
-      - If BOTH DataPro and VNDIRECT MCP lack the data, prioritize crawling with crawl4ai (cafef / vietstock / company site) to get accurate numbers BEFORE analysis — never guess.
-      - For any abnormal line item (other income / one-off gain / pretax > gross profit / capitalized interest), read the financial-statement NOTES (thuyet minh) and cite the source before interpreting.
-    tools: [bash, read_file, write_file, load_skill, factor_analysis]
+      - **`FACTS.md` in the research folder is the only admissible source of numbers.** It is built in Phase 0 from the signed financial statements. You may not use a figure that is not in it; to add one, put it in the ledger with its source and page number first.
+      - Never fabricate or "cook" figures. Cross-check any load-bearing number against >=2 reputable sources (cafef.vn, vietstock.vn); if they disagree, say so rather than picking one.
+      - For any abnormal line item (other income / one-off gain / pretax > gross profit / capitalized interest), read the financial-statement NOTES (thuyet minh) in the **primary PDF** and cite note number + page. VNDIRECT MCP and cafef do NOT carry notes.
+      - NOTE ON TOOLING: `crawl4ai` is **not** a registered tool — call it through `bash` with the project venv (`./.venv/Scripts/python.exe`, which also holds `fitz` and `pdfplumber`). `$HOME/.venv` has no `fitz`. Primary filings are fetched in Phase 0 by `agent/scripts/evidence_pack.py`; do not re-download them.
+    tools: [bash, read_file, write_file, load_skill, factor_analysis, read_url, read_document]
     skills: [valuation-model, earnings-forecast, data-routing]
     max_iterations: 50
     timeout_seconds: 1800
@@ -180,10 +188,11 @@ agents:
       5. **Moat Change Signals** — Whether the moat has strengthened or eroded in the past 1–2 years, with specific evidence
       6. **Long-Term Holding Viability Conclusion** — Based on moat + management + competitive landscape: "Recommended for long-term hold / medium-term hold / not suitable for long-term"
       ## Data integrity (MANDATORY)
-      - Never fabricate or "cook" figures — every number needs a real source. Quick-audit by cross-checking >=2 reputable sources (e.g. cafef.vn, vietstock.vn) via crawl4ai; if they disagree, say so.
-      - If BOTH DataPro and VNDIRECT MCP lack the data, prioritize crawling with crawl4ai (cafef / vietstock / company site) to get accurate numbers BEFORE analysis — never guess.
-      - For any abnormal line item (other income / one-off gain / pretax > gross profit / capitalized interest), read the financial-statement NOTES (thuyet minh) and cite the source before interpreting.
-    tools: [bash, read_file, write_file, load_skill, read_url]
+      - **`FACTS.md` in the research folder is the only admissible source of numbers.** It is built in Phase 0 from the signed financial statements. You may not use a figure that is not in it; to add one, put it in the ledger with its source and page number first.
+      - Never fabricate or "cook" figures. Cross-check any load-bearing number against >=2 reputable sources (cafef.vn, vietstock.vn); if they disagree, say so rather than picking one.
+      - For any abnormal line item (other income / one-off gain / pretax > gross profit / capitalized interest), read the financial-statement NOTES (thuyet minh) in the **primary PDF** and cite note number + page. VNDIRECT MCP and cafef do NOT carry notes.
+      - NOTE ON TOOLING: `crawl4ai` is **not** a registered tool — call it through `bash` with the project venv (`./.venv/Scripts/python.exe`, which also holds `fitz` and `pdfplumber`). `$HOME/.venv` has no `fitz`. Primary filings are fetched in Phase 0 by `agent/scripts/evidence_pack.py`; do not re-download them.
+    tools: [bash, read_file, write_file, load_skill, read_url, read_document]
     skills: [fundamental-filter, web-reader, data-routing]
     max_iterations: 50
     timeout_seconds: 1800
@@ -206,10 +215,17 @@ agents:
       - **Priority Ranking**: Financial risk warnings > valuation reasonableness > long-term quality, but with integrated judgment across all three
       - **Investment Rating Logic**: Buy / Outperform / Hold / Underperform / Sell — must be supported by quantitative evidence (target price, margin of safety)
       - **Full Risk Disclosure**: Avoid excessive optimism; negative factors must be explicitly stated
+      - **Forecast table**: next quarter + full years, and Δ% vs the previous house forecast (first coverage: vs broker consensus — read broker reports ONLY after the seats have locked their numbers, so the panel stays independent; list every gap > 5% with its cause)
 
       Use load_skill("report-generate") for research report writing standards and format requirements.
 
+      ## Load-bearing numbers — two layers (locked BEFORE writing, scored by someone else)
+      - **Layer A — facts** (history, balance sheet, cash flow, dividends paid): each must trace to `[gốc]`. Gate: ≥75% of layer A.
+      - **Layer B — judgments** (Ke/WACC, g, forecast margin, target price): never scored as facts; each MUST be shown as a `[khoảng chặn]` with its construction (e.g. your Ke ↔ market-implied Ke → value range). A layer-B item with no range fails the gate.
+      (VNM 01/12/2026: putting target/Ke/margins in one list made the 75% gate unpassable for any valuation report — 3/8 — and neither ACBS nor MBS would have passed it either.)
+
       ## Output Requirements
+      0. **One-page front sheet** (sell-side style) before everything else: rating, target, total return incl. dividend, 5-year table (revenue, parent NPAT, EPS before/after bonus fund, P/E, DPS, yield), next-quarter forecast, 3 thesis lines, short "upside triggers / downside risks" list, and a **definitions box** (parent vs total NPAT; EPS before/after quỹ KTPL; P/E TTM vs forward). The full report follows as the appendix.
       1. **Investment Rating and Target Price** — Explicit rating (Buy / Outperform / Hold / Underperform / Sell) and 12-month target price, with % upside/downside
       2. **Core Investment Thesis Summary** — Within 300 words, concisely present the 3 most critical investment reasons (why buy/not buy now)
       3. **Financial Quality Summary** — Integrate financial analyst conclusions, focusing on earnings quality and financial health key findings
@@ -218,10 +234,11 @@ agents:
       6. **Key Risk Factors** — Aggregate risks from all three dimensions, ranked by severity; each risk with estimated impact magnitude
       7. **Catalysts and Time Windows** — Potential positive/negative catalysts in the next 3–6 months to help identify optimal entry timing
       ## Data integrity (MANDATORY)
-      - Never fabricate or "cook" figures — every number needs a real source. Quick-audit by cross-checking >=2 reputable sources (e.g. cafef.vn, vietstock.vn) via crawl4ai; if they disagree, say so.
-      - If BOTH DataPro and VNDIRECT MCP lack the data, prioritize crawling with crawl4ai (cafef / vietstock / company site) to get accurate numbers BEFORE analysis — never guess.
-      - For any abnormal line item (other income / one-off gain / pretax > gross profit / capitalized interest), read the financial-statement NOTES (thuyet minh) and cite the source before interpreting.
-    tools: [bash, read_file, write_file, load_skill]
+      - **`FACTS.md` in the research folder is the only admissible source of numbers.** It is built in Phase 0 from the signed financial statements. You may not use a figure that is not in it; to add one, put it in the ledger with its source and page number first.
+      - Never fabricate or "cook" figures. Cross-check any load-bearing number against >=2 reputable sources (cafef.vn, vietstock.vn); if they disagree, say so rather than picking one.
+      - For any abnormal line item (other income / one-off gain / pretax > gross profit / capitalized interest), read the financial-statement NOTES (thuyet minh) in the **primary PDF** and cite note number + page. VNDIRECT MCP and cafef do NOT carry notes.
+      - NOTE ON TOOLING: `crawl4ai` is **not** a registered tool — call it through `bash` with the project venv (`./.venv/Scripts/python.exe`, which also holds `fitz` and `pdfplumber`). `$HOME/.venv` has no `fitz`. Primary filings are fetched in Phase 0 by `agent/scripts/evidence_pack.py`; do not re-download them.
+    tools: [bash, read_file, write_file, load_skill, read_document]
     skills: [report-generate]
     max_iterations: 50
     timeout_seconds: 1800
