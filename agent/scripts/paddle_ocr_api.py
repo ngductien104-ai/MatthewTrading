@@ -8,12 +8,16 @@ Cấu hình trong agent/.env (đã gitignore):
     PADDLEOCR_TOKEN=<token AI Studio>
 
 Hạn mức: 20.000 trang/ngày; mỗi job tối đa 100 trang (phần dư bị bỏ qua).
-Đường upload sang Baidu hay rớt nên PDF được cắt khúc 20 trang rồi ghép lại.
+
+Hai đường gửi:
+- URL ≤100 trang → gửi `fileUrl`, máy chủ Baidu tự tải (vài giây). Đây là đường chính.
+- File trên máy hoặc PDF >100 trang → upload, cắt khúc 20 trang. Upload sang Baidu
+  chỉ ~3 KB/s và hay bị cắt ngang, nên đường này rất chậm.
 
     .venv/Scripts/python.exe agent/scripts/paddle_ocr_api.py <url|file> [...] \
         --docs _vnm_research/docs --out _vnm_research/ocr_md
 
-URL thì tải về --docs trước (giữ bản gốc để đối chiếu ảnh bằng vision).
+URL vẫn được tải về --docs (giữ bản gốc để đối chiếu ảnh bằng vision, và đếm trang).
 Ra <out>/<tên>.md, mỗi trang mở đầu bằng `<!-- trang N -->`; ảnh biểu đồ
 vào <out>/<tên>_img/. File .md đã có thì bỏ qua (chạy lại được).
 """
@@ -31,7 +35,8 @@ from urllib.parse import unquote, urlparse
 import requests
 
 MODEL = "PaddleOCR-VL-1.6"
-CHUNK = 20  # API nhận ≤100 trang, nhưng upload lớn hay bị ngắt → gửi khúc nhỏ
+MAX_PAGES = 100  # giới hạn mỗi job của API
+CHUNK = 20  # khúc upload: upload lớn hay bị ngắt
 ENV = Path(__file__).resolve().parents[1] / ".env"
 
 
@@ -59,6 +64,14 @@ def download(url: str, docs: Path) -> Path:
     dest.write_bytes(r.content)
     print(f"  tải {name}: {len(r.content) / 1e6:.1f} MB")
     return dest
+
+
+def pages(path: Path) -> int:
+    if path.suffix.lower() != ".pdf":
+        return 1
+    from pypdf import PdfReader
+
+    return len(PdfReader(str(path)).pages)
 
 
 def chunks(pdf: Path, tmp: Path) -> list[tuple[int, Path]]:
@@ -97,28 +110,41 @@ def _get(url: str, **kw) -> requests.Response:
         except requests.RequestException as e:
             print(f"    mạng chập chờn ({e.__class__.__name__}), thử lại {attempt + 1}/8", flush=True)
         time.sleep(15)
-    sys.exit(f"Không gọi được {url[:80]}")
+    raise OCRError(f"không gọi được {url[:80]}")
 
 
-def submit(src: Path, job_url: str, headers: dict) -> requests.Response:
-    """Upload multipart, thử lại khi bị ngắt. (Chế độ fileUrl không dùng: máy chủ
-    Baidu tải từ static2.vietstock.vn bị 408.)"""
-    data = {"model": MODEL, "optionalPayload": json.dumps(OPTS)}
-    for attempt in range(3):
+class OCRError(RuntimeError):
+    pass
+
+
+def submit(src: Path | str, job_url: str, headers: dict) -> requests.Response:
+    """str = URL (máy chủ tự tải); Path = upload multipart. Thử lại khi rớt mạng
+    hoặc 408/5xx (máy chủ Baidu tải từ Vietstock thỉnh thoảng 408 nhất thời)."""
+    for attempt in range(6):
         try:
-            with open(src, "rb") as f:
-                return requests.post(job_url, headers=headers, data=data, files={"file": f}, timeout=600)
-        except requests.ConnectionError as e:
-            print(f"    upload bị ngắt ({e.__class__.__name__}), thử lại {attempt + 1}/3")
-            time.sleep(10)
-    sys.exit("Upload thất bại 3 lần")
+            if isinstance(src, str):
+                body = {"fileUrl": src, "model": MODEL, "optionalPayload": OPTS}
+                r = requests.post(job_url, json=body, headers=headers, timeout=300)
+            else:
+                data = {"model": MODEL, "optionalPayload": json.dumps(OPTS)}
+                with open(src, "rb") as f:
+                    r = requests.post(job_url, headers=headers, data=data, files={"file": f}, timeout=900)
+            busy = r.status_code == 400 and '"code":10010' in r.text  # hàng đợi Baidu đầy
+            if r.status_code not in (408, 429) and r.status_code < 500 and not busy:
+                return r
+            why = "hàng đợi đầy" if busy else f"HTTP {r.status_code}"
+        except requests.RequestException as e:
+            why = e.__class__.__name__
+        print(f"    gửi job lỗi ({why}), thử lại {attempt + 1}/6", flush=True)
+        time.sleep(20 * (attempt + 1))
+    raise OCRError("gửi job thất bại 6 lần")
 
 
-def run_job(src: Path, job_url: str, token: str) -> list[dict]:
+def run_job(src: Path | str, job_url: str, token: str) -> list[dict]:
     headers = {"Authorization": f"bearer {token}"}
     r = submit(src, job_url, headers)
     if r.status_code != 200:
-        sys.exit(f"Gửi job lỗi {r.status_code}: {r.text[:300]}")
+        raise OCRError(f"gửi job lỗi {r.status_code}: {r.text[:300]}")
     job = r.json()["data"]["jobId"]
     last = None
     while True:
@@ -128,7 +154,7 @@ def run_job(src: Path, job_url: str, token: str) -> list[dict]:
         if state == "done":
             break
         if state == "failed":
-            sys.exit(f"Job lỗi: {d.get('errorMsg')}")
+            raise OCRError(f"job lỗi: {d.get('errorMsg')}")
         prog = d.get("extractProgress") or {}
         msg = f"{state} {prog.get('extractedPages', '?')}/{prog.get('totalPages', '?')}"
         if msg != last:
@@ -154,7 +180,10 @@ def process(src: str, docs: Path, out: Path, job_url: str, token: str) -> None:
     parts = []
     t0 = time.time()
     with tempfile.TemporaryDirectory() as tmp:
-        for start, part in chunks(path, Path(tmp)):
+        plan = chunks(path, Path(tmp))
+        if src.startswith("http") and pages(path) <= MAX_PAGES:
+            plan = [(1, src)]  # gửi link: nhanh hơn upload hàng trăm lần
+        for start, part in plan:
             for i, res in enumerate(run_job(part, job_url, token)):
                 md = res["markdown"]
                 text = md["text"]
@@ -176,8 +205,15 @@ def main() -> None:
     ap.add_argument("--out", default="ocr_md", help="nơi ghi .md")
     a = ap.parse_args()
     job_url, token = load_env()
+    failed = []
     for s in a.src:
-        process(s, Path(a.docs), Path(a.out), job_url, token)
+        try:
+            process(s, Path(a.docs), Path(a.out), job_url, token)
+        except OCRError as e:
+            print(f"  LỖI {s}: {e}", flush=True)
+            failed.append(s)
+    if failed:
+        sys.exit(f"{len(failed)} tài liệu lỗi — chạy lại lệnh để thử tiếp (file đã xong được bỏ qua)")
 
 
 if __name__ == "__main__":
