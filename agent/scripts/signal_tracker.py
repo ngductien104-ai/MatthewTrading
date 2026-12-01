@@ -47,6 +47,7 @@ LEDGER = Path(__file__).resolve().parents[1] / "data" / "signals.yaml"
 ACTION_LABEL = {
     "MUA": "MUA", "BAN": "BÁN", "NAM_GIU": "NẮM GIỮ", "TICH_LUY": "TÍCH LUỸ",
     "CHO": "CHỜ", "TRUNG_LAP": "TRUNG LẬP", "SWITCH": "SWITCH",
+    "THEO_DOI": "THEO DÕI",
 }
 
 

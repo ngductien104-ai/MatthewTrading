@@ -19,7 +19,7 @@
 #
 # - symbol: VCB
 #   date: 2026-09-10          # ngày ra khuyến nghị
-#   action: MUA               # MUA | BAN | NAM_GIU | TICH_LUY | CHO | TRUNG_LAP | SWITCH
+#   action: MUA               # MUA | BAN | NAM_GIU | TICH_LUY | CHO | TRUNG_LAP | SWITCH | THEO_DOI
 #   price_quoted: 58.70       # giá niêm yết lúc khuyến nghị
 #   buy_zone: [56.0, 58.0]    # hoặc [null, 58.0] nghĩa là "≤ 58,0"
 #   target: 66.0              # chốt lời
@@ -29,5 +29,168 @@
 #   source: _vcb_committee    # tuỳ chọn, thư mục hồ sơ
 #   note: >-
 #     Lý do vào lệnh, viết cho chính mình đọc lại sau ba tháng.
+#
+# THEO_DOI = đưa vào watchlist để bám sát, KHÔNG PHẢI khuyến nghị mua/bán.
+# Không có buy_zone/target/stop vì chưa có luận điểm vào lệnh; verdict của
+# signal_tracker.py sẽ luôn là "—" cho các mục này (không chấm đúng/sai),
+# vì THEO_DOI cố tình không có trong DIRECTION ở signal_tracker.py.
 
-[]
+- symbol: VPB
+  date: 2026-09-15
+  action: THEO_DOI
+  price_quoted: 27.60
+  status: open
+  source: _market_20260915
+  note: >-
+    Watchlist phiên sáng 15/09. Ngân hàng là ngành dẫn dắt phiên (giá +1,48%,
+    hút 76,6% tổng ngoại ròng thị trường). VPB nằm trong nhóm 27 mã dự đoán
+    ETF ngoại mua mạnh trước nâng hạng FTSE hiệu lực 18/9 (~240tr USD).
+    Ngoại ròng phiên +36,64 tỷ. Chưa có khuyến nghị mua.
+
+- symbol: GAS
+  date: 2026-09-15
+  action: THEO_DOI
+  price_quoted: 88.70
+  status: open
+  source: _market_20260915
+  note: >-
+    Watchlist phiên sáng 15/09. Dầu khí/Điện-nước là điểm sáng giá phiên nay
+    (+3,50%, top kéo VN-Index). LNTT 8 tháng vượt 14.500 tỷ (129% KH), chốt
+    quyền cổ tức 25%, bầu bổ sung 3 thành viên HĐQT. Ngoại ròng phiên +36,76
+    tỷ (33,1% GTGD). Lưu ý: giá ngành bị gán "chưa xác nhận dẫn dắt" vì một
+    mình GAS chiếm 70,4% GTGD ngành — hiệu ứng một mã. Chưa có khuyến nghị mua.
+
+- symbol: FRT
+  date: 2026-09-15
+  action: THEO_DOI
+  price_quoted: 134.0
+  status: open
+  source: _market_20260915
+  note: >-
+    Watchlist phiên sáng 15/09. Giá +0,75%. Một CTCK bên ngoài khuyến nghị
+    mua nhờ chuỗi Long Châu dẫn dắt tăng trưởng lợi nhuận (Vietstock 14/9) —
+    đây là khuyến nghị của bên thứ ba, KHÔNG phải khuyến nghị từ bản tin này.
+    Ngoại ròng phiên nhỏ +0,77 tỷ. Chưa có khuyến nghị mua.
+
+- symbol: PET
+  date: 2026-09-15
+  action: THEO_DOI
+  price_quoted: 37.50
+  status: open
+  source: _market_20260915
+  note: >-
+    Watchlist phiên sáng 15/09. Giá +1,63%, ngoại ròng phiên gần như 0. Không
+    tìm được tin riêng trong 24h. Chưa có khuyến nghị mua.
+
+- symbol: GMD
+  date: 2026-09-15
+  action: THEO_DOI
+  price_quoted: 76.20
+  status: open
+  source: _market_20260915
+  note: >-
+    Watchlist phiên sáng 15/09. Giá +2,14%, ngoại ròng phiên +4,02 tỷ. Không
+    tìm được tin riêng trong 24h. Chưa có khuyến nghị mua.
+
+- symbol: MSB
+  date: 2026-09-15
+  action: THEO_DOI
+  price_quoted: 12.85
+  status: open
+  source: _market_20260915
+  note: >-
+    Watchlist phiên sáng 15/09. Giá +0,39%, ngoại ròng phiên +3,78 tỷ. ~72%
+    GTGD hôm nay là thoả thuận (sang tay), không phải khớp lệnh chủ động.
+    Không tìm được tin riêng trong 24h. Chưa có khuyến nghị mua.
+
+- symbol: HDB
+  date: 2026-09-17
+  action: THEO_DOI
+  price_quoted: 27.60
+  status: open
+  source: _market_20260917
+  note: >-
+    Thêm vào danh mục theo dõi theo yêu cầu người dùng chiều 17/09; giá đóng
+    cửa DataPro 27,60. Chưa có khuyến nghị mua/bán.
+
+- symbol: FPT
+  date: 2026-09-17
+  action: THEO_DOI
+  price_quoted: 74.30
+  status: open
+  source: _market_20260917
+  note: >-
+    Thêm vào danh mục theo dõi theo yêu cầu người dùng chiều 17/09; giá đóng
+    cửa DataPro 74,30. Chưa có khuyến nghị mua/bán.
+
+- symbol: BAF
+  date: 2026-09-30
+  action: THEO_DOI
+  price_quoted: 31.50
+  status: open
+  source: _market_20260930
+  note: >-
+    Thêm vào danh mục theo dõi theo yêu cầu người dùng chiều 30/09; giá đóng
+    cửa DataPro 31,50 (−0,32%). Khối ngoại bán ròng 20,3 tỷ phiên nay. Chưa có
+    khuyến nghị mua/bán.
+
+- symbol: VJC
+  date: 2026-10-01
+  action: THEO_DOI
+  price_quoted: 129.60
+  status: open
+  source: _market_20261001
+  note: >-
+    Thêm vào danh mục theo dõi theo yêu cầu người dùng chiều 01/10; giá đóng
+    cửa DataPro 129,60 (−1,82%). Chưa có khuyến nghị mua/bán.
+
+- symbol: HAG
+  date: 2026-10-01
+  action: THEO_DOI
+  price_quoted: 14.75
+  status: open
+  source: _market_20261001
+  note: >-
+    Thêm vào danh mục theo dõi theo yêu cầu người dùng chiều 01/10; giá đóng
+    cửa DataPro 14,75 (+4,61%), KL 8,66 triệu cp (gấp ~5 lần các phiên trước).
+    Chưa có khuyến nghị mua/bán.
+
+- symbol: GVR
+  date: 2026-10-08
+  action: THEO_DOI
+  price_quoted: 33.85
+  status: open
+  source: _market_20261008
+  note: >-
+    Thêm vào danh mục theo dõi theo yêu cầu người dùng chiều 08/10; giá đóng
+    cửa DataPro 33,85 (−0,44%). Chưa có khuyến nghị mua/bán.
+
+- symbol: HAH
+  date: 2026-10-08
+  action: THEO_DOI
+  price_quoted: 51.80
+  status: open
+  source: _market_20261008
+  note: >-
+    Thêm vào danh mục theo dõi theo yêu cầu người dùng chiều 08/10; giá đóng
+    cửa DataPro 51,80 (−1,33%). Chưa có khuyến nghị mua/bán.
+
+- symbol: MSN
+  date: 2026-10-08
+  action: THEO_DOI
+  price_quoted: 74.20
+  status: open
+  source: _market_20261008
+  note: >-
+    Thêm vào danh mục theo dõi theo yêu cầu người dùng chiều 08/10; giá đóng
+    cửa DataPro 74,20 (−1,33%). Chưa có khuyến nghị mua/bán.
+
+- symbol: PVS
+  date: 2026-10-08
+  action: THEO_DOI
+  price_quoted: 34.20
+  status: open
+  source: _market_20261008
+  note: >-
+    Thêm vào danh mục theo dõi theo yêu cầu người dùng chiều 08/10; giá đóng
+    cửa DataPro 34,20 (+1,79%). Chưa có khuyến nghị mua/bán.
