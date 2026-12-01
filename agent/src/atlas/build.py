@@ -23,6 +23,8 @@ MAP_H = MAP_W * (LAT_TOP - LAT_BOTTOM) / 360.0
 COUNTRY_VN = {
     "US": "Mỹ", "TW": "Đài Loan", "KR": "Hàn Quốc", "JP": "Nhật Bản", "CN": "Trung Quốc",
     "NL": "Hà Lan", "DE": "Đức", "GB": "Anh", "CH": "Thuỵ Sĩ", "FR": "Pháp", "VN": "Việt Nam",
+    "NO": "Na Uy", "CY": "Síp", "GR": "Hy Lạp", "BM": "Bermuda", "LU": "Luxembourg", "FI": "Phần Lan", "ZA": "Nam Phi",
+    "CL": "Chile", "IE": "Ireland", "BE": "Bỉ", "TR": "Thổ Nhĩ Kỳ",
     "IN": "Ấn Độ", "SG": "Singapore", "MY": "Malaysia", "IL": "Israel", "IT": "Ý", "ES": "Tây Ban Nha",
     "SE": "Thuỵ Điển", "DK": "Đan Mạch", "CA": "Canada", "BR": "Brazil", "AU": "Úc", "SA": "Ả Rập Xê Út",
     "TH": "Thái Lan", "ID": "Indonesia", "HK": "Hồng Kông", "RU": "Nga", "MX": "Mexico",

@@ -42,6 +42,10 @@ Ba bài học từ hồ sơ đầu tiên (TSMC, 11/2026):
 
 Cách lấy file: trang nhà đầu tư thường chặn `curl`; WebFetch tải được PDF dưới 10 MB và lưu vào thư mục `tool-results` của phiên — chép sang `_atlas_raw/<DN>/`, đọc bằng `fitz` (venv dự án, chạy `python -I`).
 
+Đọc lùi 10-K các năm trước khi bản mới không nêu tên khách. Ví dụ Applied Materials: 10-K FY2023 nêu TSMC, Samsung, Intel; FY2025 chỉ ghi "hai khách 19% và 15%".
+
+Khi trang IR chặn tải (403): mở bản HTML trên SEC EDGAR bằng trình duyệt và đọc `document.body.innerText` theo từng đoạn. Danh sách 10-K của một hãng nằm ở `cgi-bin/browse-edgar?action=getcompany&CIK=<cik>&type=10-K`.
+
 Doanh nghiệp Hàn Quốc: đọc thẳng báo cáo kinh doanh (사업보고서) trên DART, không cần bản tiếng Anh.
 1. Tìm số tiếp nhận `rcpNo` bằng POST `https://dart.fss.or.kr/dsab007/detailSearch.ax`, với `textCrpNm=<tên tiếng Hàn>` và `publicType=A001`.
 2. Lấy mục lục: `dsaf001/main.do?rcpNo=<số>`. Mỗi mục có `dcmNo`, `eleId`, `offset`, `length`.

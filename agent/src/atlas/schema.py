@@ -27,7 +27,10 @@ def read_frontmatter(path: Path) -> dict | None:
     parts = text.split("---", 2)
     if len(parts) < 3:
         return None
-    data = yaml.safe_load(parts[1])
+    try:
+        data = yaml.safe_load(parts[1])
+    except yaml.YAMLError as exc:
+        raise ValueError(f"{path.name}: frontmatter YAML hỏng — {exc}") from exc
     return data if isinstance(data, dict) else None
 
 
