@@ -62,7 +62,17 @@ login), đo lớp text từng trang, trích sẵn phần có text và ghi `EVIDE
 **Ưu tiên bản SOÁT XÉT bán niên** — thuyết minh đầy đủ nhất và có ý kiến kiểm toán.
 Nếu doanh nghiệp có **công ty con đã niêm yết**, tải luôn BCTC của nó.
 
-**PDF scan / ảnh tài liệu → PaddleOCR** (venv riêng, chạy ngoài sandbox):
+**PDF scan / ảnh tài liệu → PaddleOCR-VL qua API (mặc định)** — đủ dấu tiếng Việt, bảng ra HTML,
+20.000 trang/ngày; token ở `agent/.env` (`PADDLEOCR_TOKEN`), chạy ngoài sandbox:
+
+```bash
+.venv/Scripts/python.exe agent/scripts/paddle_ocr_api.py <url|file.pdf> [...] --docs _<mã>_research/docs --out _<mã>_research/ocr_md
+```
+
+URL được tải về `--docs` rồi upload (máy chủ Baidu tải thẳng từ Vietstock bị 408). Đường sang Baidu hay
+rớt nên script cắt khúc 20 trang và tự thử lại; ~1–2 phút/khúc. Số đưa vào `FACTS.md` vẫn phải kiểm tổng.
+
+Dự phòng khi API hỏng — **PaddleOCR cục bộ** (venv riêng):
 
 ```bash
 .venv-ocr/Scripts/python.exe agent/scripts/paddle_ocr.py <file.pdf|ảnh|thư mục> --pages 7-15 --out <dir>
