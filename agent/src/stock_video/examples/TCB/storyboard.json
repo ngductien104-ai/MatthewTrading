@@ -1,0 +1,413 @@
+{
+ "ticker": "TCB",
+ "date": "25/11/2026",
+ "bug": "PHÂN TÍCH TCB · 25/11/2026",
+ "voice": "vi-VN-NamMinhNeural",
+ "rate": "+6%",
+ "scenes": [
+  {"type": "intro", "min": 6, "kicker": "PHÂN TÍCH CỔ PHIẾU", "title": "TCB", "subtitle": "Ngân hàng TMCP Kỹ Thương Việt Nam · [y]25/11/2026[/y]",
+   "lines": [
+    {"sub": "Xsigma gửi tới quý nhà đầu tư bản phân tích cổ phiếu TCB.", "say": "Xích ma gửi tới quý nhà đầu tư bản phân tích cổ phiếu Tê Xê Bê, Ngân hàng Kỹ Thương Việt Nam."}
+   ]},
+
+  {"type": "hook", "chip": "Câu hỏi trọng tâm", "min": 7,
+   "question": "TCB có [g]nền tảng tốt[/g]?\nGiá đã ở [y]vùng mua đẹp[/y] chưa?",
+   "stat": {"label": "Điểm nền tảng:", "value": "8/10", "color": "g", "cue": "c2"},
+   "lines": [
+    {"sub": "Hai câu hỏi cần trả lời: doanh nghiệp có nền tảng tốt không, và giá đã ở vùng mua đẹp chưa.", "say": "Có hai câu hỏi cần trả lời. Doanh nghiệp có nền tảng tốt không, và giá cổ phiếu đã ở vùng mua đẹp chưa."},
+    {"sub": "Chúng tôi trả lời bằng phân tích cơ bản trước, kỹ thuật sau.", "say": "Chúng tôi sẽ trả lời bằng phân tích cơ bản trước, rồi tới phân tích kỹ thuật."},
+    {"sub": "Kết luận sớm: nền tảng đạt 8/10, nhưng giá chưa ở vùng mua tốt nhất.", "say": "Kết luận sớm: nền tảng đạt tám trên mười điểm, nhưng giá hiện tại chưa ở vùng mua tốt nhất."}
+   ]},
+
+  {"type": "kpis", "chip": "Ảnh chụp nhanh", "title": "Quy mô lớn, [y]định giá không đắt[/y]", "min": 7,
+   "source": "DataPro; Mirae Asset 13/11/2026 (SLCP, P/B trượt quy đổi về 20.700)",
+   "items": [
+    {"k": "Giá 25/11/2026", "v": "20,70", "note": "nghìn đồng · giữa phiên", "cue": "c1"},
+    {"k": "Vốn hoá", "v": "~220", "note": "nghìn tỷ · 10.629 triệu cp", "cue": "c1+0.6"},
+    {"k": "Đáy – đỉnh 52 tuần", "v": "18,53 – 24,96", "note": "giá đã điều chỉnh", "cue": "c2"},
+    {"k": "P/B trượt", "v": "~1,17x", "note": "quy đổi từ 1,23x @21.850", "cue": "c2+0.6"}
+   ],
+   "lines": [
+    {"sub": "Trước hết, nhìn nhanh vị thế của cổ phiếu.", "say": "Trước hết, hãy nhìn nhanh vị thế của cổ phiếu."},
+    {"sub": "Giá quanh 20,7 nghìn, vốn hoá khoảng 220 nghìn tỷ đồng.", "say": "Giá đang quanh hai mươi phẩy bảy nghìn đồng, vốn hoá khoảng hai trăm hai mươi nghìn tỷ đồng."},
+    {"sub": "Giá nằm giữa biên 52 tuần, và chỉ khoảng 1,17 lần giá trị sổ sách.", "say": "Giá nằm giữa biên năm mươi hai tuần, và chỉ khoảng một phẩy mười bảy lần giá trị sổ sách."}
+   ]},
+
+  {"type": "cards", "chip": "Phân tích cơ bản · Động lực", "title": "Ba động lực của [y]2026–2027[/y]", "min": 8,
+   "source": "Mirae Asset 13/11/2026",
+   "items": [
+    {"k": "① Bảo hiểm phục hồi", "v": "+168%", "color": "g", "text": "Thu từ bảo hiểm 9T26 đạt [y]2,1 nghìn tỷ[/y] sau khi tự lập TCLife, chiếm 20,6% thu thuần dịch vụ.", "cue": "c1"},
+    {"k": "② Tín dụng tăng cao", "v": "+20,1%", "color": "g", "text": "Dự phóng 2026F, 2027F **+17,9%**. Tỷ trọng cho vay bán lẻ hướng tới [y]49,8%[/y].", "cue": "c2"},
+    {"k": "③ Rủi ro BĐS ngừng tăng", "v": "65,0%", "color": "y", "text": "Tín dụng BĐS & xây dựng / tổng tín dụng Q3/26 (Q3/25: 65,4%). Vẫn là mức [r]tập trung cao[/r].", "cue": "c3"}
+   ],
+   "lines": [
+    {"sub": "Về doanh nghiệp, giai đoạn 2026–2027 có ba động lực rõ ràng.", "say": "Về doanh nghiệp, giai đoạn hai không hai sáu đến hai không hai bảy có ba động lực rõ ràng."},
+    {"sub": "Một: mảng bảo hiểm hồi phục mạnh sau khi ngân hàng tự lập công ty riêng, thu từ bảo hiểm tăng 168%.", "say": "Một, mảng bảo hiểm hồi phục mạnh sau khi ngân hàng tự lập công ty bảo hiểm riêng. Thu từ bảo hiểm chín tháng tăng một trăm sáu mươi tám phần trăm."},
+    {"sub": "Hai: tín dụng dự phóng tăng 20,1% năm 2026 và 17,9% năm 2027.", "say": "Hai, tín dụng được dự phóng tăng hai mươi phẩy một phần trăm năm hai không hai sáu, và mười bảy phẩy chín phần trăm năm hai không hai bảy."},
+    {"sub": "Ba: tỷ trọng bất động sản và xây dựng đã ngừng tăng, nhưng vẫn cao ở 65%.", "say": "Ba, tỷ trọng tín dụng bất động sản và xây dựng đã ngừng tăng, nhưng vẫn ở mức cao, sáu mươi lăm phần trăm."}
+   ]},
+
+  {"type": "bars", "chip": "Phân tích cơ bản · Lợi nhuận", "title": "LNTT trở lại quỹ đạo [g]tăng trên 20%[/g]", "min": 8,
+   "unit": "Lợi nhuận trước thuế, nghìn tỷ đồng", "dec": 1,
+   "source": "ACBS 23/10/2026 (2022–2025, Q3/26); Mirae Asset 13/11/2026 (2026F–2027F)",
+   "items": [
+    {"label": "2022", "value": 25.6, "cue": "c0+0.6"},
+    {"label": "2023", "value": 22.9, "cue": "c0+1.0", "color": "r"},
+    {"label": "2024", "value": 27.5, "cue": "c0+1.4"},
+    {"label": "2025", "value": 32.5, "cue": "c0+1.8"},
+    {"label": "2026F", "value": 39.5, "hl": true, "cue": "c1"},
+    {"label": "2027F", "value": 48.7, "hl": true, "cue": "c1+0.6"}
+   ],
+   "side": {"cue": "c2", "blocks": [
+     {"k": "Quý III/2026", "v": "10.375", "note": "tỷ LNTT · [g]+25,8%[/g] so cùng kỳ"},
+     {"k": "Tiến độ kế hoạch", "v": "77%", "note": "9T26 so kế hoạch năm"}
+   ]},
+   "lines": [
+    {"sub": "Sau năm 2023 đi lùi, lợi nhuận đã tăng trở lại hai năm liên tiếp.", "say": "Sau năm hai không hai ba đi lùi, lợi nhuận trước thuế đã tăng trở lại hai năm liên tiếp."},
+    {"sub": "Dự phóng LNTT đạt 39,5 nghìn tỷ năm 2026 và 48,7 nghìn tỷ năm 2027, tăng 21,5% và 23,1%.", "say": "Dự phóng lợi nhuận trước thuế đạt ba mươi chín phẩy năm nghìn tỷ năm hai không hai sáu, và bốn mươi tám phẩy bảy nghìn tỷ năm hai không hai bảy. Tương ứng tăng hai mươi mốt phẩy năm và hai mươi ba phẩy một phần trăm."},
+    {"sub": "Riêng quý III lãi 10.375 tỷ, tăng 25,8%; chín tháng đã hoàn thành 77% kế hoạch năm.", "say": "Riêng quý ba, ngân hàng lãi mười nghìn ba trăm bảy mươi lăm tỷ đồng, tăng hai mươi lăm phẩy tám phần trăm. Sau chín tháng đã hoàn thành bảy mươi bảy phần trăm kế hoạch năm."}
+   ]},
+
+  {"type": "bars", "chip": "Phân tích cơ bản · Chất lượng thu nhập", "title": "Thu phí dịch vụ [g]+59,5%[/g] — bớt phụ thuộc tín dụng", "min": 8,
+   "unit": "Thu thuần dịch vụ, nghìn tỷ đồng", "dec": 1,
+   "source": "Mirae Asset 13/11/2026",
+   "items": [
+    {"label": "2025", "value": 8.8, "cue": "c1"},
+    {"label": "2026F", "value": 14.0, "hl": true, "cue": "c1+0.5"},
+    {"label": "2027F", "value": 16.0, "hl": true, "cue": "c1+1.0"}
+   ],
+   "side": {"cue": "c2", "blocks": [
+     {"k": "Bảo hiểm 9T26", "v": "2,1", "note": "nghìn tỷ · [g]+168%[/g] so cùng kỳ"},
+     {"k": "Tỷ trọng trong thu dịch vụ", "v": "20,6%", "note": "sau khi lập TCLife"}
+   ]},
+   "lines": [
+    {"sub": "Điểm đáng giá nhất là chất lượng thu nhập đang cải thiện.", "say": "Điểm đáng giá nhất là chất lượng thu nhập đang cải thiện."},
+    {"sub": "Thu thuần dịch vụ dự phóng tăng từ 8,8 lên 14,0 nghìn tỷ năm 2026, tức 59,5%.", "say": "Thu thuần từ dịch vụ được dự phóng tăng từ tám phẩy tám lên mười bốn nghìn tỷ đồng trong năm hai không hai sáu, tức tăng năm mươi chín phẩy năm phần trăm."},
+    {"sub": "Động lực chính là bảo hiểm: 2,1 nghìn tỷ trong chín tháng, chiếm 20,6% thu dịch vụ.", "say": "Động lực chính là bảo hiểm, đạt hai phẩy một nghìn tỷ đồng trong chín tháng, chiếm hai mươi phẩy sáu phần trăm thu dịch vụ."},
+    {"sub": "Thu nhập ngoài lãi tốt giúp lợi nhuận bớt nhạy với biên lãi.", "say": "Nguồn thu ngoài lãi tốt giúp lợi nhuận bớt nhạy cảm với biên lãi suất."}
+   ]},
+
+  {"type": "lines", "chip": "Phân tích cơ bản · Biên lãi", "chipColor": "r", "title": "Chi phí vốn [r]tăng nhanh hơn[/r] lợi suất tài sản", "min": 8,
+   "unit": "%/năm", "dec": 2, "lo": 3, "hi": 8.5,
+   "periods": ["2025", "2026F", "2027F"],
+   "series": [
+    {"name": "Lợi suất TSSL", "values": [6.97, 8.06, 7.88], "color": "g", "cue": "c1"},
+    {"name": "Chi phí vốn", "values": [3.34, 4.73, 4.56], "color": "r", "cue": "c1+1.2", "below": true},
+    {"name": "NIM", "values": [3.91, 3.81, 3.90], "color": "y", "cue": "c2"}
+   ],
+   "side": {"cue": "c3", "blocks": [
+     {"k": "CASA", "v": "32,5%", "color": "r", "note": "từ 35,9% cuối 2025"},
+     {"k": "NIM quý III/2026", "v": "4,03%", "color": "g", "note": "đã nhích lại sau hai quý giảm"}
+   ]},
+   "source": "Mirae Asset 13/11/2026",
+   "lines": [
+    {"sub": "Nhưng biên lãi đang bị ép.", "say": "Nhưng biên lãi đang bị ép."},
+    {"sub": "Chi phí vốn dự phóng tăng từ 3,34% lên 4,73% năm 2026, nhanh hơn mức tăng lợi suất tài sản.", "say": "Chi phí vốn được dự phóng tăng từ ba phẩy ba bốn lên bốn phẩy bảy ba phần trăm năm hai không hai sáu, nhanh hơn mức tăng của lợi suất tài sản."},
+    {"sub": "NIM vì thế lùi về 3,81% năm 2026, rồi hồi lên 3,90% năm 2027.", "say": "Vì thế biên lãi ròng lùi về ba phẩy tám mốt phần trăm năm hai không hai sáu, rồi hồi lên ba phẩy chín phần trăm năm hai không hai bảy."},
+    {"sub": "Nguyên nhân: CASA giảm từ 35,9% xuống 32,5%. Tín hiệu tốt là NIM quý III đã nhích lên 4,03%.", "say": "Nguyên nhân là tỷ lệ tiền gửi không kỳ hạn giảm từ ba mươi lăm phẩy chín xuống ba mươi hai phẩy năm phần trăm. Tín hiệu tốt là biên lãi quý ba đã nhích lên bốn phẩy không ba phần trăm."}
+   ]},
+
+  {"type": "compare", "chip": "Phân tích cơ bản · Rủi ro", "chipColor": "r", "title": "Nợ xấu [r]nhích lên[/r], bộ đệm mỏng đi", "min": 8,
+   "source": "Mirae Asset 13/11/2026 (Q2 → Q3/2026); ACBS 23/10/2026",
+   "cols": [
+    {"k": "Chất lượng tài sản (Q2 → Q3/2026)", "cue": "c1", "rows": [
+      {"label": "Nợ xấu", "from": "1,08%", "to": "1,27%", "bad": true},
+      {"label": "Nợ nhóm 2", "from": "0,67%", "to": "0,88%", "bad": true},
+      {"label": "Bao phủ nợ xấu", "from": "125,6%", "to": "107,1%", "bad": true}],
+     "note": "Nợ chuyển quá hạn 0,52%/quý — cao nhất từ Q1/24"},
+    {"k": "Bộ đệm còn lại", "cue": "c2", "rows": [
+      {"label": "Hệ số CAR", "from": "15,0%", "tone": "g"},
+      {"label": "Bao phủ nợ xấu", "from": "trên 100%", "tone": "g"},
+      {"label": "Chi phí tín dụng 2026F", "from": "0,45%", "tone": "g"}],
+     "note": "Chất lượng tài sản là biến số cần theo dõi mỗi quý"}
+   ],
+   "lines": [
+    {"sub": "Rủi ro thứ hai nằm ở chất lượng tài sản.", "say": "Rủi ro thứ hai nằm ở chất lượng tài sản."},
+    {"sub": "Trong quý III, nợ xấu tăng từ 1,08% lên 1,27%, bao phủ nợ xấu giảm từ 125,6% còn 107,1%.", "say": "Trong quý ba, nợ xấu tăng từ một phẩy không tám lên một phẩy hai bảy phần trăm, và bao phủ nợ xấu giảm từ một trăm hai mươi lăm phẩy sáu còn một trăm lẻ bảy phẩy một phần trăm."},
+    {"sub": "Bộ đệm vẫn đủ: CAR 15,0%, bao phủ trên 100%. Đây là biến số phải theo dõi mỗi quý.", "say": "Dù vậy, bộ đệm vẫn đủ, với hệ số an toàn vốn mười lăm phần trăm và bao phủ nợ xấu trên một trăm phần trăm. Đây là biến số phải theo dõi mỗi quý."}
+   ]},
+
+  {"type": "bars", "chip": "Phân tích cơ bản · Hiệu quả", "title": "ROE duy trì [g]16–17%[/g]", "min": 7,
+   "unit": "ROE, %", "dec": 1,
+   "source": "Mirae Asset 13/11/2026",
+   "items": [
+    {"label": "2024", "value": 15.4, "cue": "c1"},
+    {"label": "2025", "value": 16.0, "cue": "c1+0.4"},
+    {"label": "2026F", "value": 16.3, "hl": true, "cue": "c1+0.8"},
+    {"label": "2027F", "value": 17.0, "hl": true, "cue": "c1+1.2"},
+    {"label": "2028F", "value": 16.5, "hl": true, "cue": "c1+1.6"}
+   ],
+   "side": {"cue": "c2", "blocks": [
+     {"k": "Bán lẻ / dư nợ", "v": "49,1%", "note": "cuối 2026 · mục tiêu 49,8% năm 2027"},
+     {"k": "CIR 2026F", "v": "30,6%", "note": "Q3/26: 31,9%"}
+   ]},
+   "lines": [
+    {"sub": "Dù chịu áp lực biên lãi, hiệu quả sinh lời vẫn giữ vững.", "say": "Dù chịu áp lực biên lãi, hiệu quả sinh lời vẫn được giữ vững."},
+    {"sub": "ROE dự phóng 16,3% năm 2026 và 17,0% năm 2027, thuộc nhóm cao của ngành.", "say": "Tỷ suất sinh lời trên vốn chủ được dự phóng mười sáu phẩy ba phần trăm năm hai không hai sáu, và mười bảy phần trăm năm hai không hai bảy."},
+    {"sub": "Nhờ thu phí tăng mạnh và chi phí dự phòng giảm, bù cho biên lãi thu hẹp.", "say": "Có được điều này là nhờ thu phí tăng mạnh và chi phí dự phòng giảm, bù lại cho biên lãi thu hẹp."}
+   ]},
+
+  {"type": "valuation", "chip": "Định giá", "title": "Giá mục tiêu hội tụ quanh [y]25,5–25,8 nghìn[/y]", "min": 8,
+   "lo": 15, "hi": 28, "step": 1,
+   "source": "Mirae Asset 13/11/2026 (25.800, Tăng tỷ trọng); ACBS 23/10/2026 (38.300 trước chia thưởng ≈ 25.550 sau điều chỉnh 1,4989×, Khả quan)",
+   "pins": [
+    {"v": 20.7, "label": "Thị giá 20,70", "color": "w", "dir": -1, "cue": "c0+0.6"},
+    {"v": 18.695, "label": "BVPS 2026F 18,70", "color": "m", "dir": 1, "cue": "c3"},
+    {"v": 24.5, "label": "RI 24,50", "color": "p", "dir": 1, "cue": "c1+1.5"},
+    {"v": 25.552, "label": "ACBS ≈25,55", "color": "b", "dir": -1, "hi": true, "cue": "c2"},
+    {"v": 25.8, "label": "Mirae 25,80", "color": "y", "dir": -1, "cue": "c1"},
+    {"v": 27.0, "label": "P/B 1,44x → 27,00", "color": "p", "dir": 1, "hi": true, "cue": "c1+1.5"}
+   ],
+   "band": {"from": 20.7, "to": 25.8, "label": "dư địa +23% đến +25%", "cue": "c3+0.5"},
+   "lines": [
+    {"sub": "Vậy TCB đáng giá bao nhiêu?", "say": "Vậy cổ phiếu đáng giá bao nhiêu?"},
+    {"sub": "Mirae Asset định giá 25.800 đồng, bình quân giữa thu nhập thặng dư 24.500 và P/B mục tiêu 1,44 lần.", "say": "Mirae Asset định giá hai mươi lăm nghìn tám trăm đồng, là bình quân giữa phương pháp thu nhập thặng dư hai mươi bốn nghìn năm trăm, và P trên B mục tiêu một phẩy bốn bốn lần."},
+    {"sub": "ACBS đưa ra mức tương đương khoảng 25.550 sau khi điều chỉnh chia thưởng.", "say": "A C B S đưa ra mức tương đương khoảng hai mươi lăm nghìn năm trăm năm mươi đồng, sau khi điều chỉnh chia thưởng."},
+    {"sub": "So với thị giá 20.700, dư địa khoảng 23% đến 25%.", "say": "So với thị giá hai mươi nghìn bảy trăm, dư địa tăng giá vào khoảng hai mươi ba đến hai mươi lăm phần trăm."}
+   ]},
+
+  {"type": "kpis", "chip": "Định giá · Bội số", "title": "Rẻ so với [g]chất lượng sinh lời[/g]", "min": 7,
+   "source": "Tính từ EPS & BVPS dự phóng của Mirae Asset 13/11/2026 tại giá 20.700",
+   "items": [
+    {"k": "P/E 2026F", "v": "7,3x", "color": "g", "note": "EPS 2.820 đ", "cue": "c1"},
+    {"k": "P/E 2027F", "v": "6,0x", "color": "g", "note": "EPS 3.466 đ", "cue": "c1+0.6"},
+    {"k": "P/B 2026F", "v": "1,11x", "color": "g", "note": "BVPS 18.695 đ", "cue": "c2"},
+    {"k": "ROE 2026F", "v": "16,3%", "color": "y", "note": "ROE cao, P/B thấp", "cue": "c2+0.6"}
+   ],
+   "lines": [
+    {"sub": "Nhìn theo bội số, mức giá hiện tại không đắt.", "say": "Nhìn theo bội số, mức giá hiện tại không hề đắt."},
+    {"sub": "P/E dự phóng chỉ 7,3 lần năm 2026 và 6,0 lần năm 2027.", "say": "Hệ số giá trên lợi nhuận dự phóng chỉ bảy phẩy ba lần năm hai không hai sáu, và sáu lần năm hai không hai bảy."},
+    {"sub": "P/B 1,11 lần cho một ngân hàng có ROE 16,3% là mức hấp dẫn.", "say": "Giá trên giá trị sổ sách một phẩy mười một lần, cho một ngân hàng có tỷ suất sinh lời trên vốn mười sáu phẩy ba phần trăm, là mức hấp dẫn."}
+   ]},
+
+  {"type": "verdict", "chip": "Kết luận phân tích cơ bản", "chipColor": "g", "title": "Chấm điểm nền tảng", "min": 9,
+   "stamp": "NỀN TẢNG TỐT", "color": "g", "score": "8/10", "scoreNote": "5 tiêu chí × 2 điểm", "stampCue": "c3",
+   "items": [
+    {"text": "**Tăng trưởng** — LNTT +21,5% / +23,1% (2 điểm)", "ok": true, "cue": "c1"},
+    {"text": "**Sinh lời** — ROE 16,3% → 17,0% (2 điểm)", "ok": true, "cue": "c1+0.7"},
+    {"text": "**Định giá** — P/B 1,11x, dư địa +23% đến +25% (2 điểm)", "ok": true, "cue": "c1+1.4"},
+    {"text": "**Nguồn vốn & biên lãi** — CASA giảm, chi phí vốn 4,44% (1 điểm)", "ok": "warn", "cue": "c2"},
+    {"text": "**Chất lượng tài sản** — nợ xấu 1,27%, bao phủ 107,1% (1 điểm)", "ok": "warn", "cue": "c2+0.7"}
+   ],
+   "lines": [
+    {"sub": "Tổng hợp phần cơ bản theo năm tiêu chí, mỗi tiêu chí tối đa hai điểm.", "say": "Tổng hợp phần cơ bản theo năm tiêu chí, mỗi tiêu chí tối đa hai điểm."},
+    {"sub": "Tăng trưởng, sinh lời và định giá đều đạt điểm tối đa.", "say": "Tăng trưởng, hiệu quả sinh lời và định giá đều đạt điểm tối đa."},
+    {"sub": "Nguồn vốn và chất lượng tài sản chỉ đạt một điểm, là hai điểm cần theo dõi.", "say": "Nguồn vốn và chất lượng tài sản chỉ đạt một điểm, đây là hai điểm cần theo dõi."},
+    {"sub": "Tổng 8/10: TCB có nền tảng tốt. Câu hỏi còn lại là mua ở giá nào.", "say": "Tổng cộng tám trên mười điểm. Tê Xê Bê có nền tảng tốt. Câu hỏi còn lại là mua ở mức giá nào."}
+   ]},
+
+  {"type": "price", "chip": "Phân tích kỹ thuật · Bức tranh chung", "chipColor": "b", "title": "13 tháng đi ngang trong biên [y]18,5 – 23[/y]", "titleStyle": "font-size:58px", "min": 9,
+   "from": "2024-01-01", "drawAt": 0.8, "drawDur": 4,
+   "source": "Giá tuần đã điều chỉnh, 01/2024 – 11/2026 · DataPro",
+   "zones": [{"from": 22.95, "to": 23.10, "color": "r", "label": "Kháng cự 22,95–23,10", "cue": "c1"},
+             {"from": 18.30, "to": 19.70, "color": "g", "label": "Vùng hỗ trợ 18,30–19,70", "cue": "c2"}],
+   "lines": [
+    {"sub": "Chuyển sang phân tích kỹ thuật. Sau nhịp tăng mạnh năm 2025, giá đã đi ngang suốt 13 tháng.", "say": "Chuyển sang phân tích kỹ thuật. Sau nhịp tăng mạnh năm hai không hai lăm, giá đã đi ngang suốt mười ba tháng."},
+    {"sub": "Trần của biên là vùng kháng cự quanh 23 nghìn.", "say": "Trần của biên là vùng kháng cự quanh hai mươi ba nghìn đồng."},
+    {"sub": "Sàn là vùng đáy đôi 18,5. Năm trường phái kỹ thuật sẽ lần lượt đọc biểu đồ này.", "say": "Sàn là vùng đáy đôi mười tám phẩy năm. Năm trường phái phân tích kỹ thuật sẽ lần lượt đọc biểu đồ này."}
+   ]},
+
+  {"type": "agent", "chip": "Ghế 1 · Kỹ thuật cổ điển", "chipColor": "b", "title": "Xu hướng dài hạn còn, [r]ngắn hạn yếu[/r]", "min": 9,
+   "score": "−1", "verdict": "Giảm nhẹ", "conf": "50–55%", "prob": "~10%",
+   "source": "Panel kỹ thuật 25/11/2026 — 01_classic_ta",
+   "bullets": [
+    {"text": "Giá dưới cụm EMA20–200 tại [r]21,39–21,57[/r]", "cue": "c1"},
+    {"text": "EMA400 20,71 > EMA610 19,53: [g]xu hướng dài hạn vẫn tăng[/g]", "cue": "c1+1.5"},
+    {"text": "RSI 38,8 · ADX 24,9 đang tăng: lực bán chiếm ưu thế", "cue": "c2"},
+    {"text": "Tam giác hội tụ: phá xuống mục tiêu [y]15,2[/y], phá lên [g]26,7[/g]", "cue": "c3"}
+   ],
+   "levels": [{"v": 21.57, "color": "r", "label": "EMA 21,57", "cue": "c1"},
+              {"v": 18.525, "color": "g", "label": "Đáy đôi 18,53", "below": true, "cue": "c2"},
+              {"v": 15.2, "color": "y", "label": "Mục tiêu tam giác 15,2", "dash": true, "cue": "c3"}],
+   "lines": [
+    {"sub": "Ghế thứ nhất: phân tích kỹ thuật cổ điển với đường trung bình, động lượng và mẫu hình.", "say": "Ghế thứ nhất là phân tích kỹ thuật cổ điển, với đường trung bình, động lượng và mẫu hình giá."},
+    {"sub": "Giá đang nằm dưới cụm EMA ngắn và trung hạn, nhưng EMA dài hạn vẫn xếp tăng.", "say": "Giá đang nằm dưới cụm đường trung bình ngắn và trung hạn, nhưng các đường dài hạn vẫn xếp theo xu hướng tăng."},
+    {"sub": "RSI 38,8 và ADX đang tăng cho thấy phe bán chiếm ưu thế ngắn hạn.", "say": "Chỉ báo RSI ba mươi tám phẩy tám, cùng ADX đang tăng, cho thấy phe bán chiếm ưu thế trong ngắn hạn."},
+    {"sub": "Giá đang nén trong tam giác: phá xuống thì mục tiêu 15,2, phá lên thì 26,7. Điểm: âm 1.", "say": "Giá đang nén trong một tam giác hội tụ. Phá xuống thì mục tiêu là mười lăm phẩy hai, phá lên là hai mươi sáu phẩy bảy. Ghế này cho điểm âm một."}
+   ]},
+
+  {"type": "agent", "chip": "Ghế 2 · Ichimoku", "chipColor": "b", "title": "Dưới mây ở khung ngày và tuần", "min": 9,
+   "score": "−2", "verdict": "Giảm", "conf": "60%", "prob": "10–12%",
+   "source": "Panel kỹ thuật 25/11/2026 — 02_ichimoku",
+   "bullets": [
+    {"text": "Giá dưới mây ngày [r]21,38–21,73[/r]; Tenkan 21,00 < Kijun 21,55", "cue": "c1"},
+    {"text": "Dưới mây tuần [r]21,22–22,98[/r] — mây Q1/2027 vẫn đỏ", "cue": "c2"},
+    {"text": "Khung tháng đang thử Kijun [y]20,79[/y]", "cue": "c2+1.5"},
+    {"text": "Cụm thời gian: [y]22/01[/y] và [y]29/01/2027[/y]", "cue": "c3"}
+   ],
+   "zones": [{"from": 21.22, "to": 22.98, "color": "r", "label": "Mây tuần 21,22–22,98", "cue": "c2"}],
+   "levels": [{"v": 20.79, "color": "y", "label": "Kijun tháng 20,79", "below": true, "cue": "c2+1.5"},
+              {"v": 18.525, "color": "g", "label": "Đáy đôi 18,53", "below": true, "cue": "c3"}],
+   "lines": [
+    {"sub": "Ghế thứ hai: Ichimoku, đọc cùng lúc giá, thời gian và động lượng.", "say": "Ghế thứ hai là Ichimoku, trường phái đọc cùng lúc giá, thời gian và động lượng."},
+    {"sub": "Giá nằm dưới mây ở khung ngày, đường Tenkan đã cắt xuống dưới Kijun.", "say": "Giá đang nằm dưới mây ở khung ngày, và đường Tenkan đã cắt xuống dưới đường Kijun."},
+    {"sub": "Khung tuần cũng dưới mây đỏ dày 21,22–22,98, khung tháng đang thử Kijun 20,79.", "say": "Khung tuần cũng nằm dưới mây đỏ dày từ hai mươi mốt phẩy hai hai đến hai mươi hai phẩy chín tám. Khung tháng đang thử đường Kijun hai mươi phẩy bảy chín."},
+    {"sub": "Thời điểm cần chú ý: 22 và 29/01/2027. Ghế này nghiêng giảm, điểm âm 2.", "say": "Thời điểm cần chú ý là hai mươi hai và hai mươi chín tháng một năm hai không hai bảy. Ghế này nghiêng giảm, điểm âm hai."}
+   ]},
+
+  {"type": "agent", "chip": "Ghế 3 · Gann", "chipColor": "b", "title": "Giá và thời gian: chờ [y]cửa sổ tháng 1 và tháng 4[/y]", "titleStyle": "font-size:60px", "min": 9,
+   "score": "−1", "verdict": "Trung tính, nghiêng giảm", "conf": "55%", "prob": "~15%",
+   "source": "Panel kỹ thuật 25/11/2026 — 03_gann",
+   "bullets": [
+    {"text": "Giá ngay dưới mức 50% tại [y]20,82[/y]", "cue": "c1"},
+    {"text": "Đáy 20,15 khớp SQ9 135° tính từ đỉnh ([y]20,148[/y])", "cue": "c1+1.5"},
+    {"text": "Vùng hỗ trợ sâu [g]15,85–16,14[/g]: nhiều phép tính trùng nhau", "cue": "c2"},
+    {"text": "Cửa sổ thời gian: [y]07–15/01[/y] và [r]30/03–09/04/2027[/r]", "cue": "c3"}
+   ],
+   "zones": [{"from": 15.85, "to": 16.14, "color": "g", "label": "15,85–16,14", "cue": "c2"}],
+   "levels": [{"v": 20.82, "color": "y", "label": "50% · 20,82", "cue": "c1"},
+              {"v": 20.148, "color": "b", "label": "SQ9 20,15", "below": true, "cue": "c1+1.5"}],
+   "lines": [
+    {"sub": "Ghế thứ ba: Gann, coi giá và thời gian quan trọng ngang nhau.", "say": "Ghế thứ ba là Gann, trường phái coi giá và thời gian quan trọng ngang nhau."},
+    {"sub": "Giá đứng ngay dưới mức 50% tại 20,82; đáy 20,15 trùng một mốc Square of Nine.", "say": "Giá đứng ngay dưới mức năm mươi phần trăm tại hai mươi phẩy tám hai. Đáy hai mươi phẩy mười lăm trùng đúng một mốc Square of Nine."},
+    {"sub": "Vùng 15,85–16,14 là nơi nhiều phép tính hội tụ, là hỗ trợ có cơ sở.", "say": "Vùng mười lăm phẩy tám lăm đến mười sáu phẩy mười bốn là nơi nhiều phép tính hội tụ, là hỗ trợ có cơ sở."},
+    {"sub": "Hai cửa sổ thời gian: 07–15/01 và 30/03–09/04/2027. Điểm: âm 1.", "say": "Có hai cửa sổ thời gian quan trọng: từ bảy đến mười lăm tháng một, và từ ba mươi tháng ba đến chín tháng tư năm hai không hai bảy. Ghế này cho điểm âm một."}
+   ]},
+
+  {"type": "agent", "chip": "Ghế 4 · Sóng Elliott", "chipColor": "b", "title": "Điều chỉnh sóng IV, [g]lực bán đang cạn[/g]", "min": 9,
+   "score": "+1", "verdict": "Chu kỳ tăng lớn còn nguyên", "conf": "45%", "prob": "~15%",
+   "source": "Panel kỹ thuật 25/11/2026 — 04_elliott",
+   "bullets": [
+    {"text": "Đếm chính (45%): điều chỉnh Cycle IV dạng W–X–Y, đáy dự kiến [g]18,35–19,25[/g]", "cue": "c1"},
+    {"text": "Đếm B (35%): sâu hơn, Fibonacci 61,8% = [y]15,67[/y]", "cue": "c2"},
+    {"text": "Đếm C (20%): về [r]14,2–14,6[/r]", "cue": "c2+1.5"},
+    {"text": "Diện tích MACD âm co lại: −5,10 → −2,74 → −2,54", "cue": "c3"}
+   ],
+   "zones": [{"from": 18.35, "to": 19.25, "color": "g", "label": "Đáy sóng C 18,35–19,25", "cue": "c1"}],
+   "levels": [{"v": 15.67, "color": "y", "label": "Fib 61,8% · 15,67", "dash": true, "cue": "c2"}],
+   "lines": [
+    {"sub": "Ghế thứ tư: sóng Elliott. Đây là ghế duy nhất cho điểm dương.", "say": "Ghế thứ tư là sóng Elliott. Đây là ghế duy nhất cho điểm dương."},
+    {"sub": "Đếm chính: TCB đang ở sóng điều chỉnh IV, đáy dự kiến quanh 18,35–19,25.", "say": "Theo đếm chính, cổ phiếu đang ở sóng điều chỉnh thứ tư, với vùng đáy dự kiến quanh mười tám phẩy ba lăm đến mười chín phẩy hai lăm."},
+    {"sub": "Kịch bản sâu hơn chỉ mở khi thủng 18,09, với mốc Fibonacci 15,67.", "say": "Kịch bản sâu hơn chỉ mở ra khi giá thủng vùng mười tám, với mốc Fibonacci mười lăm phẩy sáu bảy."},
+    {"sub": "Quan trọng: các nhịp giảm ngày càng yếu, lực bán đang cạn dần. Điểm: dương 1.", "say": "Điều quan trọng là các nhịp giảm ngày càng yếu đi, lực bán đang cạn dần. Ghế này cho điểm dương một."}
+   ]},
+
+  {"type": "agent", "chip": "Ghế 5 · Dòng tiền tổ chức (SMC)", "chipColor": "b", "title": "Khối ngoại [y]ngừng xả[/y], chưa gom", "min": 9,
+   "score": "−1", "verdict": "Trung tính, nghiêng giảm", "conf": "55%", "prob": "~10%",
+   "source": "Panel kỹ thuật 25/11/2026 — 05_smc (dòng tiền tính theo giá trị)",
+   "bullets": [
+    {"text": "Vùng cầu tuần [y]20,415–21,383[/y] đang được thử lại", "cue": "c1"},
+    {"text": "Khối ngoại [g]+249 tỷ[/g] (20 phiên) · tự doanh [r]−958 tỷ[/r] (60 phiên)", "cue": "c2"},
+    {"text": "Lệnh chủ động ròng bán [r]−820 tỷ[/r] (20 phiên)", "cue": "c2+1.5"},
+    {"text": "Vùng cầu tuần sâu [g]15,246–16,742[/g] chưa từng được test", "cue": "c3"}
+   ],
+   "zones": [{"from": 20.415, "to": 21.383, "color": "y", "label": "OB tuần 20,415–21,383", "cue": "c1"},
+             {"from": 15.246, "to": 16.742, "color": "g", "label": "OB tuần 15,246–16,742", "cue": "c3"}],
+   "lines": [
+    {"sub": "Ghế thứ năm: dòng tiền tổ chức, đọc dấu chân của tiền lớn.", "say": "Ghế thứ năm đọc dòng tiền tổ chức, tức dấu chân của dòng tiền lớn."},
+    {"sub": "Giá đang thử lại vùng cầu khung tuần 20,415–21,383.", "say": "Giá đang thử lại vùng cầu khung tuần từ hai mươi phẩy bốn đến hai mươi mốt phẩy bốn."},
+    {"sub": "Khối ngoại đã mua ròng 249 tỷ trong 20 phiên, nhưng tự doanh và lệnh chủ động vẫn bán ròng.", "say": "Khối ngoại đã mua ròng hai trăm bốn mươi chín tỷ đồng trong hai mươi phiên, nhưng tự doanh và lệnh chủ động vẫn bán ròng."},
+    {"sub": "Vùng cầu sâu 15,246–16,742 chưa từng được test. Điểm: âm 1.", "say": "Vùng cầu sâu từ mười lăm phẩy hai đến mười sáu phẩy bảy chưa từng được kiểm tra. Ghế này cho điểm âm một."}
+   ]},
+
+  {"type": "table", "chip": "Tổng hợp kỹ thuật", "chipColor": "b", "title": "Đồng thuận: [r]nghiêng giảm nhẹ[/r]", "min": 8,
+   "source": "Panel kỹ thuật 25/11/2026 — 06_aggregator",
+   "head": ["Trường phái", "Nhận định", "Điểm", "P(chạm 15–16)"],
+   "rows": [["Kỹ thuật cổ điển", "Giảm nhẹ", "[r]−1[/r]", "~10%"],
+            ["Ichimoku", "Giảm", "[r]−2[/r]", "10–12%"],
+            ["Gann", "Trung tính, nghiêng giảm", "[r]−1[/r]", "~15%"],
+            ["Sóng Elliott", "Chu kỳ tăng còn nguyên", "[g]+1[/g]", "~15%"],
+            ["Dòng tiền tổ chức", "Trung tính, nghiêng giảm", "[r]−1[/r]", "~10%"]],
+   "total": {"k": "Điểm tổng (−5 … +5)", "v": "−1", "color": "r", "note": "Tin cậy ~55% · đồng hướng 4/5", "cue": "c1"},
+   "lines": [
+    {"sub": "Gộp năm ghế lại: bốn ghế nghiêng giảm, một ghế nghiêng tăng.", "say": "Gộp năm ghế lại, bốn ghế nghiêng giảm, một ghế nghiêng tăng."},
+    {"sub": "Điểm tổng âm 1, độ tin cậy khoảng 55%: chưa phải xu hướng giảm mạnh.", "say": "Điểm tổng là âm một, độ tin cậy khoảng năm mươi lăm phần trăm. Đây chưa phải xu hướng giảm mạnh."},
+    {"sub": "Ý kiến thiểu số của Elliott là lời cảnh báo sớm: lực bán đang yếu dần.", "say": "Ý kiến thiểu số của ghế Elliott là một lời cảnh báo sớm, rằng lực bán đang yếu dần."}
+   ]},
+
+  {"type": "probability", "chip": "Vùng giá sâu 15–16", "chipColor": "b", "title": "Hỗ trợ thật, nhưng [r]khó chạm[/r] trong Quý I", "min": 8,
+   "source": "Panel kỹ thuật 25/11/2026; BVPS 2026F — Mirae Asset",
+   "items": [{"k": "P(chạm ≤ 16,0)", "v": "12%", "color": "y", "note": "dải 10–15%", "cue": "c1"},
+             {"k": "P(chạm ≤ 15,0)", "v": "~5%", "color": "r", "note": "kịch bản đuôi", "cue": "c1+0.8"}],
+   "condition": {"k": "Điều kiện mở kịch bản", "text": "Nến tuần đóng cửa [r]≤ 18,05[/r]\n[m]→ xác suất lên 35–40% nếu xảy ra trước 15/02[/m]", "cue": "c2"},
+   "footer": {"text": "Ở 15,85–16,15, TCB giao dịch ở [y]P/B 0,85–0,86 lần[/y] BVPS 2026F — **dưới giá trị sổ sách**.", "cue": "c3"},
+   "lines": [
+    {"sub": "Nhiều nhà đầu tư chờ giá về 15–16 nghìn. Khả năng đó là bao nhiêu?", "say": "Nhiều nhà đầu tư đang chờ giá về mười lăm đến mười sáu nghìn. Khả năng đó là bao nhiêu?"},
+    {"sub": "Khoảng 12% cho mức 16 và chỉ khoảng 5% cho mức 15 trong Quý I/2027.", "say": "Khoảng mười hai phần trăm cho mức mười sáu nghìn, và chỉ khoảng năm phần trăm cho mức mười lăm nghìn, trong quý một năm hai không hai bảy."},
+    {"sub": "Kịch bản này chỉ mở khi nến tuần đóng dưới 18,05.", "say": "Kịch bản này chỉ mở ra khi nến tuần đóng cửa dưới mười tám phẩy không năm."},
+    {"sub": "Nếu về tới đó, TCB sẽ rẻ hơn giá trị sổ sách: cơ hội hiếm, nhưng không nên trông chờ.", "say": "Nếu về tới đó, cổ phiếu sẽ rẻ hơn giá trị sổ sách. Đó là cơ hội hiếm, nhưng không nên trông chờ."}
+   ]},
+
+  {"type": "price", "chip": "Bản đồ vùng giá", "chipColor": "b", "title": "Mua ở đâu: [g]hai vùng[/g], một mốc kích hoạt", "titleStyle": "font-size:58px", "min": 9,
+   "from": "2025-01-01", "drawAt": 0.6, "drawDur": 2.5,
+   "source": "Panel kỹ thuật 25/11/2026 · Giá tuần DataPro",
+   "zones": [{"from": 22.95, "to": 23.10, "color": "r", "label": "Kháng cự 22,95–23,10", "cue": "c0+2.5"},
+             {"from": 18.30, "to": 19.70, "color": "g", "label": "Tầng 1: 18,30–19,70", "cue": "c1"},
+             {"from": 15.85, "to": 16.15, "color": "y", "label": "Tầng 2: 15,85–16,15", "cue": "c3"}],
+   "levels": [{"v": 18.05, "color": "r", "label": "Mốc kích hoạt: tuần đóng ≤ 18,05", "below": true, "thick": true, "cue": "c2"}],
+   "lines": [
+    {"sub": "Kết hợp năm ghế, bản đồ vùng giá gồm hai vùng mua và một mốc kích hoạt.", "say": "Kết hợp năm ghế, bản đồ vùng giá gồm hai vùng mua và một mốc kích hoạt."},
+    {"sub": "Vùng mua chính: 18,30–19,70, nơi đáy đôi, sóng C và vùng cầu tổ chức trùng nhau.", "say": "Vùng mua chính là mười tám phẩy ba đến mười chín phẩy bảy, nơi đáy đôi, đáy sóng C và vùng cầu của tổ chức trùng nhau."},
+    {"sub": "Mốc kích hoạt: nến tuần đóng dưới 18,05.", "say": "Mốc kích hoạt là khi nến tuần đóng cửa dưới mười tám phẩy không năm."},
+    {"sub": "Chỉ khi đó mới chuyển sang vùng sâu 15,85–16,15.", "say": "Chỉ khi đó mới chuyển sự chú ý sang vùng sâu mười lăm phẩy tám lăm đến mười sáu phẩy mười lăm."}
+   ]},
+
+  {"type": "ladder", "chip": "Chiến lược mua", "chipColor": "g", "title": "Giải ngân hai tầng, [y]chờ xác nhận[/y]", "min": 9,
+   "source": "Panel kỹ thuật 25/11/2026 · Tỷ trọng là % quy mô vị thế dự kiến",
+   "rows": [
+    {"color": "g", "title": "TẦNG 1 · 40%", "price": "18,30 – 19,70", "desc": "15% khi giá quét dưới 20,15 rồi đóng lại trên 20,15 · 25% khi có nến đảo chiều quanh 18,5 với khối lượng ≥ 1,5× trung bình 20 phiên", "cue": "c1"},
+    {"color": "y", "title": "TẦNG 2 · 60%", "price": "15,85 – 16,15", "desc": "Chỉ bật sau tuần đóng ≤ 18,05 · lệnh chờ 16,10 và 15,90 (15% mỗi lệnh) · 30% còn lại khi đóng ngày trở lại trên 16,75", "cue": "c2"},
+    {"color": "r", "title": "HUỶ KỊCH BẢN CHỜ GIÁ THẤP", "price": "Tuần ≥ 23,10", "desc": "Giá vượt kháng cự → chuyển sang mua nhịp lùi về 22,45–22,55", "cue": "c3"}
+   ],
+   "lines": [
+    {"sub": "Chiến lược mua: chia hai tầng, mỗi tầng có điều kiện xác nhận riêng.", "say": "Chiến lược mua được chia làm hai tầng, mỗi tầng có điều kiện xác nhận riêng."},
+    {"sub": "Tầng 1, 40% vị thế, ở 18,30–19,70: chỉ mua khi có tín hiệu đảo chiều kèm khối lượng.", "say": "Tầng một, bốn mươi phần trăm vị thế, ở vùng mười tám phẩy ba đến mười chín phẩy bảy. Chỉ mua khi có tín hiệu đảo chiều kèm khối lượng lớn."},
+    {"sub": "Tầng 2, 60% vị thế, ở 15,85–16,15: chỉ bật khi tuần đóng dưới 18,05.", "say": "Tầng hai, sáu mươi phần trăm vị thế, ở vùng mười lăm phẩy tám lăm đến mười sáu phẩy mười lăm, chỉ bật khi nến tuần đóng dưới mười tám phẩy không năm."},
+    {"sub": "Nếu tuần đóng trên 23,10, bỏ kịch bản chờ giá thấp và mua khi giá lùi về 22,45–22,55.", "say": "Còn nếu nến tuần đóng trên hai mươi ba phẩy một, hãy bỏ kịch bản chờ giá thấp, và mua khi giá lùi về hai mươi hai phẩy bốn lăm đến hai mươi hai phẩy năm lăm."}
+   ]},
+
+  {"type": "ladder", "chip": "Chiến lược bán & quản trị rủi ro", "chipColor": "r", "title": "Biết trước [y]chốt ở đâu[/y], [r]cắt ở đâu[/r]", "min": 9,
+   "source": "Panel kỹ thuật 25/11/2026 — 06_aggregator",
+   "rows": [
+    {"color": "g", "title": "TẦNG 1 · CHỐT LỜI", "price": "20,80 → 21,80 → 22,5–23,0", "desc": "Chốt dần theo ba nấc · [r]cắt lỗ[/r] khi nến tuần đóng ≤ 18,05 hoặc đóng ngày < 17,80", "cue": "c1"},
+    {"color": "y", "title": "TẦNG 2 · CHỐT LỜI", "price": "17,95–18,60 → 20,15–20,40", "desc": "Chốt phần đầu ở vùng đáy cũ bị phá · [r]cắt lỗ[/r] khi đóng ngày < 14,90", "cue": "c2"},
+    {"color": "b", "title": "THỜI HẠN HIỆU LỰC", "price": "Đến 09/04/2027", "desc": "Đánh giá lại khi giá đóng cửa xuyên 20,10 / 21,80 / 18,50 / 18,05 / 23,10", "cue": "c3"}
+   ],
+   "lines": [
+    {"sub": "Mua đúng chưa đủ, phải biết trước nơi chốt lời và cắt lỗ.", "say": "Mua đúng là chưa đủ. Phải biết trước nơi chốt lời và nơi cắt lỗ."},
+    {"sub": "Tầng 1 chốt dần ở 20,80, 21,80 rồi 22,5–23,0; cắt khi tuần đóng dưới 18,05.", "say": "Với tầng một, chốt dần ở hai mươi phẩy tám, hai mươi mốt phẩy tám, rồi vùng hai mươi hai phẩy năm đến hai mươi ba. Cắt lỗ khi nến tuần đóng dưới mười tám phẩy không năm."},
+    {"sub": "Tầng 2 chốt ở 17,95–18,60 rồi 20,15–20,40; cắt khi đóng ngày dưới 14,90.", "say": "Với tầng hai, chốt ở vùng mười bảy phẩy chín lăm đến mười tám phẩy sáu, rồi hai mươi phẩy mười lăm đến hai mươi phẩy bốn. Cắt lỗ khi giá đóng ngày dưới mười bốn phẩy chín."},
+    {"sub": "Kế hoạch có hiệu lực tới 09/04/2027, và cần đánh giá lại khi giá xuyên các mốc then chốt.", "say": "Kế hoạch có hiệu lực tới chín tháng tư năm hai không hai bảy, và cần được đánh giá lại khi giá xuyên qua các mốc then chốt."}
+   ]},
+
+  {"type": "timeline", "chip": "Thời điểm giải ngân · Quý I/2027", "chipColor": "b", "title": "Thời điểm quan trọng [y]không kém[/y] mức giá", "min": 9,
+   "start": "2027-01-01", "end": "2027-04-12",
+   "source": "Panel kỹ thuật 25/11/2026 · Lịch giao dịch: VNDIRECT",
+   "events": [
+    {"date": "2027-01-18", "label": "07–29/01", "desc": "Giai đoạn phân xử: giữ 18,5?", "color": "b", "dir": -1, "cue": "c1"},
+    {"date": "2027-02-07", "label": "04–10/02", "desc": "Nghỉ Tết", "color": "m", "dir": 1, "cue": "c1+1.5"},
+    {"date": "2027-02-22", "label": "19–25/02", "desc": "Cửa sổ khớp tầng 2", "color": "y", "dir": -1, "cue": "c2"},
+    {"date": "2027-03-13", "label": "10–17/03", "desc": "Cửa sổ khớp tầng 2", "color": "y", "dir": 1, "cue": "c2+0.8"},
+    {"date": "2027-04-01", "label": "22/03–09/04", "desc": "Cửa sổ mạnh nhất", "color": "r", "dir": -1, "cue": "c3"}
+   ],
+   "months": [{"date": "2027-01-01", "label": "01/2027"}, {"date": "2027-02-01", "label": "02/2027"}, {"date": "2027-03-01", "label": "03/2027"}, {"date": "2027-04-01", "label": "04/2027"}],
+   "lines": [
+    {"sub": "Về thời điểm giải ngân, các trường phái chỉ ra một lịch khá rõ.", "say": "Về thời điểm giải ngân, các trường phái chỉ ra một lịch khá rõ ràng."},
+    {"sub": "Từ 07 đến 29/01 là giai đoạn phân xử: đáy 18,5 giữ được hay không.", "say": "Từ bảy đến hai mươi chín tháng một là giai đoạn phân xử, xem đáy mười tám phẩy năm có giữ được hay không."},
+    {"sub": "Nếu kịch bản sâu được kích hoạt, cửa sổ khớp lệnh là 19–25/02 và 10–17/03.", "say": "Nếu kịch bản giảm sâu được kích hoạt, cửa sổ khớp lệnh là mười chín đến hai mươi lăm tháng hai, và mười đến mười bảy tháng ba."},
+    {"sub": "Cửa sổ mạnh nhất rơi vào 22/03 đến 09/04/2027.", "say": "Cửa sổ thời gian mạnh nhất rơi vào khoảng từ hai mươi hai tháng ba đến chín tháng tư năm hai không hai bảy."}
+   ]},
+
+  {"type": "conclusion", "chip": "Kết luận", "min": 12,
+   "bullets": [
+    {"text": "Cơ bản [g]tốt[/g] (8/10): LNTT tăng trên 20%, ROE 16–17%, P/B 1,11x", "cue": "c0"},
+    {"text": "Rủi ro: [r]biên lãi[/r] và [r]nợ xấu[/r] cần theo dõi mỗi quý", "cue": "c0+2"},
+    {"text": "Kỹ thuật [r]chưa đẹp[/r]: đi ngang 18,5–23, điểm tổng −1", "cue": "c1"},
+    {"text": "Vùng mua chính [y]18,3–19,7[/y] khi có tín hiệu đảo chiều", "cue": "c1+2"},
+    {"text": "15–16 là [y]vùng cơ hội hiếm[/y], xác suất ~12%", "cue": "c2"}
+   ],
+   "disclaimer": "Tài liệu chỉ nhằm mục đích tham khảo, không phải lời mời mua/bán chứng khoán hay khuyến nghị đầu tư cá nhân. Xác suất là ước lượng từ dữ liệu lịch sử và có thể sai. Số liệu cơ bản trích từ báo cáo của Mirae Asset (13/11/2026) và ACBS (23/10/2026); giá từ DataPro, đã điều chỉnh theo hệ số 1,4989 cho giai đoạn trước 29/10/2026. Nhà đầu tư tự chịu trách nhiệm với quyết định của mình.",
+   "discTop": 690, "discCue": "c3",
+   "lines": [
+    {"sub": "Tóm lại: TCB là doanh nghiệp tốt với mức định giá hấp dẫn.", "say": "Tóm lại, Tê Xê Bê là một doanh nghiệp tốt, với mức định giá hấp dẫn."},
+    {"sub": "Nhưng về kỹ thuật, giá chưa cho điểm mua đẹp. Vùng mua chính là 18,3–19,7.", "say": "Nhưng về kỹ thuật, giá chưa cho một điểm mua đẹp. Vùng mua chính là mười tám phẩy ba đến mười chín phẩy bảy."},
+    {"sub": "Kiên nhẫn chờ tín hiệu xác nhận, đừng bắt dao rơi.", "say": "Hãy kiên nhẫn chờ tín hiệu xác nhận, và đừng bắt dao rơi."},
+    {"sub": "Tài liệu chỉ mang tính tham khảo, không phải khuyến nghị đầu tư cá nhân.", "say": "Tài liệu này chỉ mang tính tham khảo, không phải khuyến nghị đầu tư cá nhân."}
+   ]},
+
+  {"type": "outro", "min": 5, "text": "Cảm ơn quý nhà đầu tư đã theo dõi", "small": "Phân tích TCB · 25/11/2026",
+   "lines": [
+    {"sub": "Cảm ơn quý nhà đầu tư đã theo dõi.", "say": "Cảm ơn quý nhà đầu tư đã theo dõi. Hẹn gặp lại trong các bản phân tích tiếp theo của Xích ma."}
+   ]}
+ ]
+}
