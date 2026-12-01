@@ -62,6 +62,18 @@ login), đo lớp text từng trang, trích sẵn phần có text và ghi `EVIDE
 **Ưu tiên bản SOÁT XÉT bán niên** — thuyết minh đầy đủ nhất và có ý kiến kiểm toán.
 Nếu doanh nghiệp có **công ty con đã niêm yết**, tải luôn BCTC của nó.
 
+**PDF scan / ảnh tài liệu → PaddleOCR** (venv riêng, chạy ngoài sandbox):
+
+```bash
+.venv-ocr/Scripts/python.exe agent/scripts/paddle_ocr.py <file.pdf|ảnh|thư mục> --pages 7-15 --out <dir>
+```
+
+Ra `pNN.txt` + `pNN.json` (hộp chữ + điểm tin cậy). Chữ số khớp 100% BCTC đã kiểm, nhưng **mất dấu tiếng
+Việt kép** (giới hạn từ điển model). Dùng làm lớp trích nhanh: grep số, tìm trang thuyết minh, đối chiếu chữ
+số trong bảng. Văn xuôi và số chịu lực vẫn đọc ảnh bằng vision rồi kiểm tổng. PaddleOCR-VL bị segfault trên
+CPU 8GB, nên không dùng cục bộ. Nếu Playwright không spawn được Chromium, lấy danh mục PDF bằng trình duyệt
+tích hợp rồi gọi `download/inspect/render` của `evidence_pack.py`.
+
 Sau khi có tài liệu, làm đủ 5 bước rồi mới sang Phase 1:
 1. Đọc mục lục → ánh xạ trang PDF ↔ trang tài liệu (thường lệch +2).
 2. Đọc ý kiến kiểm toán/soát xét — có ngoại trừ hoặc đoạn nhấn mạnh không.
@@ -105,6 +117,7 @@ cd agent && ../.venv/Scripts/python.exe -m src.atlas.status
 |---|---|
 | `.venv` (dự án) | backtest, `evidence_pack.py` (crawl4ai + fitz + pdfplumber), `yfinance`/`akshare` cho hàng hoá |
 | `$HOME\.venv` | crawl4ai, stack NLP tiếng Việt, script bản tin |
+| `.venv-ocr` | **PaddleOCR** (paddlepaddle CPU) — `agent/scripts/paddle_ocr.py` đọc PDF scan / ảnh tài liệu |
 
 Gói vnstock có thể vẫn còn cài trong venv nhưng **không được import**.
 
