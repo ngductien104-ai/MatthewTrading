@@ -1,0 +1,355 @@
+{
+ "format": "v",
+ "date": "01/12/2026",
+ "bug": "BẢN TIN SÁNG · 01/12",
+ "voice": "vi-VN-NamMinhNeural",
+ "rate": "+8%",
+ "gap": 0.25,
+ "thumbnail": [
+  {
+   "lines": [
+    {
+     "text": "NGÂN HÀNG XANH",
+     "color": "g",
+     "size": 104
+    },
+    {
+     "text": "VÌ SAO",
+     "color": "w",
+     "size": 104
+    },
+    {
+     "text": "VN-INDEX",
+     "color": "w",
+     "size": 104
+    },
+    {
+     "text": "VẪN ĐỎ?",
+     "color": "r",
+     "size": 104
+    }
+   ],
+   "badge": {
+    "text": "BẢN TIN SÁNG 01/12",
+    "color": "y"
+   },
+   "chart": {
+    "from": "07/09"
+   }
+  }
+ ],
+ "scenes": [
+  {
+   "type": "hook",
+   "chip": "Bản tin sáng 01/12",
+   "min": 4,
+   "question": "Vì sao\n[g]ngân hàng kéo[/g],\nmà VN-Index\nvẫn [r]đỏ[/r]?",
+   "seesaw": {
+    "tilt": 9,
+    "cue": "c1+0.4",
+    "left": {
+     "items": [
+      "BID",
+      "VCB",
+      "VPB",
+      "CTG"
+     ],
+     "color": "g",
+     "label": "+3,85 điểm",
+     "cue": "c0+0.6"
+    },
+    "right": {
+     "items": [
+      "VIC"
+     ],
+     "big": true,
+     "color": "r",
+     "label": "-8,15 điểm",
+     "cue": "c1"
+    }
+   },
+   "lines": [
+    {
+     "sub": "Phiên 30/11, bốn ngân hàng cộng cho VN-Index 3,85 điểm.",
+     "say": "Phiên ba mươi tháng mười một, bốn ngân hàng lớn cộng cho VN-Index ba phẩy tám lăm điểm."
+    },
+    {
+     "sub": "Nhưng một mình VIC lấy đi 8,15 điểm.",
+     "say": "Nhưng một mình Vê I Xê lấy đi tám phẩy mười lăm điểm."
+    },
+    {
+     "sub": "VN-Index lùi 0,08%, về 1.652,64 điểm.",
+     "say": "Kết quả, VN-Index lùi nhẹ, về một nghìn sáu trăm năm mươi hai điểm."
+    }
+   ]
+  },
+  {
+   "type": "kpis",
+   "chip": "Phiên hôm qua",
+   "title": "Giá xanh, [r]tiền vắng[/r]",
+   "min": 4,
+   "source": "bản tin Xsigma 01/12 · DataPro; CafeF 30/11",
+   "items": [
+    {
+     "k": "Mã tăng / giảm",
+     "v": "392 / 278",
+     "color": "g",
+     "note": "A/D 1,41",
+     "cue": "c0"
+    },
+    {
+     "k": "VN30",
+     "v": "+0,45%",
+     "color": "g",
+     "note": "1.761,47 điểm",
+     "cue": "c0+0.5"
+    },
+    {
+     "k": "GTGD HOSE",
+     "v": "8.113 tỷ",
+     "color": "r",
+     "note": "-27,87% so với BQ20",
+     "cue": "c1"
+    },
+    {
+     "k": "Khối ngoại toàn TT",
+     "v": "-647 tỷ",
+     "color": "r",
+     "note": "bán ròng (CafeF)",
+     "cue": "c2"
+    }
+   ],
+   "lines": [
+    {
+     "sub": "392 mã tăng, 278 mã giảm, VN30 còn tăng 0,45%.",
+     "say": "Độ rộng nghiêng về bên mua, ba trăm chín mươi hai mã tăng, rổ Vê En ba mươi còn tăng."
+    },
+    {
+     "sub": "Nhưng thanh khoản HOSE chỉ 8.113 tỷ, thấp hơn 27,87% so với trung bình 20 phiên.",
+     "say": "Nhưng thanh khoản sàn HOSE chỉ hơn tám nghìn tỷ đồng, thấp hơn gần ba mươi phần trăm so với trung bình hai mươi phiên."
+    },
+    {
+     "sub": "Khối ngoại bán ròng 647 tỷ đồng toàn thị trường (CafeF).",
+     "say": "Khối ngoại bán ròng sáu trăm bốn mươi bảy tỷ đồng trên toàn thị trường."
+    }
+   ]
+  },
+  {
+   "type": "map",
+   "chip": "Thế giới đêm qua",
+   "title": "[g]Phố Wall tăng[/g], [r]châu Á lệch pha[/r]",
+   "min": 4,
+   "source": "bản tin Xsigma 01/12 · DataPro 08:29",
+   "view": [
+    -130,
+    -5,
+    150,
+    70
+   ],
+   "h": 640,
+   "top": 560,
+   "pins": [
+    {
+     "iso": [
+      "US"
+     ],
+     "label": "Nasdaq",
+     "v": "+1,45%",
+     "color": "g",
+     "dx": 30,
+     "dy": 170,
+     "w": 200,
+     "cue": "c0"
+    },
+    {
+     "iso": [
+      "KR"
+     ],
+     "label": "KOSPI",
+     "v": "+1,40%",
+     "color": "g",
+     "dx": -40,
+     "dy": -150,
+     "w": 200,
+     "cue": "c1"
+    },
+    {
+     "iso": [],
+     "at": [
+      114.2,
+      22.3
+     ],
+     "label": "Hang Seng",
+     "v": "-1,51%",
+     "color": "r",
+     "dx": -190,
+     "dy": 130,
+     "w": 210,
+     "cue": "c1+0.4"
+    },
+    {
+     "iso": [
+      "VN"
+     ],
+     "label": "VN-Index",
+     "v": "-0,08%",
+     "color": "m",
+     "dx": 20,
+     "dy": 190,
+     "w": 200,
+     "cue": "c1+0.8"
+    }
+   ],
+   "lines": [
+    {
+     "sub": "Phố Wall tăng: Nasdaq +1,45% nhờ cổ phiếu công nghệ được mua lại.",
+     "say": "Đêm qua, Phố Wall tăng điểm, Nát-đác tăng một phẩy bốn lăm phần trăm nhờ cổ phiếu công nghệ được mua trở lại."
+    },
+    {
+     "sub": "Châu Á phân hoá: KOSPI +1,40%, Hang Seng -1,51%.",
+     "say": "Châu Á phân hoá, Hàn Quốc tăng mạnh, còn Hằng Sinh giảm một phẩy năm mốt phần trăm."
+    }
+   ]
+  },
+  {
+   "type": "kpis",
+   "chip": "Hàng hoá",
+   "title": "[r]Vàng, dầu cùng giảm[/r]",
+   "min": 4,
+   "cols": 1,
+   "source": "bản tin Xsigma 01/12 · DataPro; Dân trí",
+   "items": [
+    {
+     "k": "Vàng thế giới · USD/oz",
+     "icon": "gold",
+     "v": "3.592,69",
+     "color": "r",
+     "note": "1 tháng -11,64%",
+     "cue": "c0"
+    },
+    {
+     "k": "Dầu WTI · USD/thùng",
+     "icon": "oil",
+     "v": "82,44",
+     "color": "r",
+     "note": "1 tháng -9,25% · OPEC+ bất đồng, lo dư cung",
+     "cue": "c1"
+    }
+   ],
+   "lines": [
+    {
+     "sub": "Vàng 3.592,69 USD/oz, mất 11,64% trong một tháng.",
+     "say": "Vàng thế giới về ba nghìn năm trăm chín mươi hai đô la, mất hơn mười một phần trăm trong một tháng."
+    },
+    {
+     "sub": "Dầu WTI 82,44 USD, -9,25% trong tháng: OPEC+ bất đồng, lo dư cung.",
+     "say": "Dầu giảm hơn chín phần trăm trong tháng, vì nội bộ Ô Pếch cộng bất đồng và nỗi lo dư cung."
+    }
+   ]
+  },
+  {
+   "type": "news",
+   "chip": "Vĩ mô Việt Nam",
+   "title": "Chính sách [g]đang bơm, đang nới[/g]",
+   "min": 4,
+   "source": "CafeF, Dân trí 30/11",
+   "items": [
+    {
+     "icon": "rate",
+     "color": "r",
+     "title": "Thủ tướng yêu cầu giảm mặt bằng lãi suất cho vay",
+     "cue": "c0"
+    },
+    {
+     "icon": "fed",
+     "color": "b",
+     "title": "NHNN hoán đổi tối đa 2 tỷ USD ngày 03/12",
+     "v": "~48.900 tỷ",
+     "text": "kỳ hạn 180 ngày",
+     "cue": "c1"
+    }
+   ],
+   "lines": [
+    {
+     "sub": "Thủ tướng yêu cầu tiếp tục giảm mặt bằng lãi suất cho vay.",
+     "say": "Trong nước, Thủ tướng yêu cầu tiếp tục giảm mặt bằng lãi suất cho vay."
+    },
+    {
+     "sub": "NHNN dự kiến hoán đổi 2 tỷ USD ngày 03/12, cung ứng gần 48.900 tỷ đồng.",
+     "say": "Ngân hàng Nhà nước dự kiến hoán đổi hai tỷ đô la ngày ba tháng mười hai, bơm gần bốn mươi chín nghìn tỷ đồng."
+    }
+   ]
+  },
+  {
+   "type": "calendar",
+   "chip": "Lịch tuần này",
+   "title": "Tâm điểm: [y]04/12[/y]",
+   "min": 4,
+   "source": "ForexFactory, giờ GMT+7",
+   "days": [
+    {
+     "d": "Thứ Ba 01/12",
+     "tag": "HÔM NAY",
+     "today": true,
+     "cue": "c0",
+     "events": [
+      {
+       "t": "15:15",
+       "flag": "AU",
+       "k": "Thống đốc RBA phát biểu",
+       "color": "y"
+      }
+     ]
+    },
+    {
+     "d": "Thứ Năm 03/12",
+     "cue": "c0+0.6",
+     "events": [
+      {
+       "t": "",
+       "flag": "VN",
+       "k": "NHNN hoán đổi ngoại tệ",
+       "color": "r"
+      }
+     ]
+    },
+    {
+     "d": "Thứ Sáu 04/12",
+     "cue": "c1",
+     "events": [
+      {
+       "t": "20:30",
+       "flag": "US",
+       "k": "Việc làm phi nông nghiệp (kỳ trước 165K)",
+       "v": "94K",
+       "color": "r"
+      }
+     ]
+    }
+   ],
+   "lines": [
+    {
+     "sub": "Tuần này: RBA phát biểu chiều nay, NHNN hoán đổi ngoại tệ Thứ Năm.",
+     "say": "Tuần này, chiều nay Úc họp báo, thứ Năm Ngân hàng Nhà nước hoán đổi ngoại tệ."
+    },
+    {
+     "sub": "Tâm điểm: việc làm phi nông nghiệp Mỹ tối Thứ Sáu, đồng thuận 94K.",
+     "say": "Và tâm điểm là bảng lương phi nông nghiệp Mỹ tối thứ Sáu."
+    }
+   ]
+  },
+  {
+   "type": "outro",
+   "min": 4,
+   "text": "Bản đầy đủ trên kênh YouTube\nXsigma",
+   "cta": "THEO DÕI ĐỂ XEM MỖI SÁNG",
+   "small": "Chỉ phục vụ tham khảo, không phải khuyến nghị mua bán chứng khoán.",
+   "lines": [
+    {
+     "sub": "Xem bản tin đầy đủ trên kênh YouTube Xsigma.",
+     "say": "Xem bản tin đầy đủ trên kênh YouTube Xích ma. Theo dõi để nhận bản tin mỗi sáng."
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,1061 @@
+{
+ "format": "h",
+ "date": "01/12/2026",
+ "bug": "BẢN TIN SÁNG · 01/12/2026",
+ "voice": "vi-VN-NamMinhNeural",
+ "rate": "+6%",
+ "thumbnail": [
+  {
+   "lines": [
+    {
+     "text": "NGÂN HÀNG XANH",
+     "color": "g",
+     "size": 112
+    },
+    {
+     "text": "VÌ SAO VN-INDEX",
+     "color": "w",
+     "size": 112
+    },
+    {
+     "text": "VẪN ĐỎ?",
+     "color": "r",
+     "size": 112
+    }
+   ],
+   "badge": {
+    "text": "BẢN TIN SÁNG 01/12",
+    "color": "y"
+   },
+   "chart": {
+    "from": "07/09"
+   }
+  },
+  {
+   "lines": [
+    {
+     "text": "MỘT MÌNH VIC",
+     "color": "w"
+    },
+    {
+     "text": "-8,15 ĐIỂM",
+     "color": "r"
+    }
+   ],
+   "badge": {
+    "text": "BẢN TIN SÁNG 01/12",
+    "color": "y"
+   },
+   "icon": "down"
+  }
+ ],
+ "scenes": [
+  {
+   "type": "intro",
+   "min": 6,
+   "kicker": "BẢN TIN SÁNG",
+   "title": "01/12/2026",
+   "subtitle": "Thứ Ba · phiên tham chiếu 30/11/2026",
+   "tape": [
+    {
+     "k": "VN-Index",
+     "v": "-0,08%"
+    },
+    {
+     "k": "VN30",
+     "v": "+0,45%"
+    },
+    {
+     "k": "S&P 500",
+     "v": "+0,64%"
+    },
+    {
+     "k": "Nasdaq",
+     "v": "+1,45%"
+    },
+    {
+     "k": "Vàng",
+     "v": "-0,94%"
+    },
+    {
+     "k": "WTI",
+     "v": "-0,10%"
+    },
+    {
+     "k": "DXY",
+     "v": "-0,01%"
+    },
+    {
+     "k": "USD/VND",
+     "v": "+0,15%"
+    },
+    {
+     "k": "Bitcoin",
+     "v": "-1,47%"
+    }
+   ],
+   "lines": [
+    {
+     "sub": "Xsigma chào quý nhà đầu tư. Đây là bản tin tài chính sáng Thứ Ba, 01/12/2026.",
+     "say": "Xích ma chào quý nhà đầu tư. Đây là bản tin tài chính sáng thứ Ba, ngày một tháng mười hai năm hai nghìn không trăm hai mươi sáu."
+    }
+   ]
+  },
+  {
+   "type": "hook",
+   "chip": "Câu hỏi hôm nay",
+   "min": 8,
+   "question": "Vì sao [g]ngân hàng kéo[/g],\nmà VN-Index\nvẫn [r]đỏ[/r]?",
+   "stat": {
+    "label": "VN-Index phiên 30/11:",
+    "value": "-0,08%",
+    "color": "r",
+    "cue": "c2"
+   },
+   "seesaw": {
+    "tilt": 9,
+    "cue": "c1+0.6",
+    "left": {
+     "items": [
+      "BID",
+      "VCB",
+      "VPB",
+      "CTG"
+     ],
+     "color": "g",
+     "label": "+3,85 điểm",
+     "cue": "c0+0.8"
+    },
+    "right": {
+     "items": [
+      "VIC"
+     ],
+     "big": true,
+     "color": "r",
+     "label": "-8,15 điểm",
+     "cue": "c1"
+    }
+   },
+   "lines": [
+    {
+     "sub": "Phiên 30/11, bốn ngân hàng BID, VCB, VPB, CTG cộng cho VN-Index 3,85 điểm.",
+     "say": "Phiên ba mươi tháng mười một, bốn ngân hàng Bê I Đê, Vê Xê Bê, Vê Pê Bê và Xê Tê Giê cộng cho VN-Index ba phẩy tám lăm điểm."
+    },
+    {
+     "sub": "Nhưng một mình VIC lấy đi 8,15 điểm.",
+     "say": "Nhưng một mình Vê I Xê đã lấy đi tám phẩy mười lăm điểm."
+    },
+    {
+     "sub": "Kết quả: VN-Index lùi nhẹ 0,08%, dù số mã tăng nhiều hơn số mã giảm.",
+     "say": "Kết quả là VN-Index lùi nhẹ không phẩy không tám phần trăm, dù số mã tăng nhiều hơn hẳn số mã giảm."
+    }
+   ]
+  },
+  {
+   "type": "chart",
+   "chip": "VN-Index 60 phiên",
+   "title": "Chỉ số nằm [r]dưới cả MA20 lẫn MA50[/r]",
+   "min": 8,
+   "source": "bản tin Xsigma 01/12 · DataPro; VnExpress 01/12",
+   "drawAt": 0.6,
+   "drawDur": 3,
+   "levels": [
+    {
+     "v": 1707.5,
+     "label": "MA20 1.707,5",
+     "color": "r",
+     "below": true,
+     "cue": "c1"
+    },
+    {
+     "v": 1733.5,
+     "label": "MA50 1.733,5",
+     "color": "p",
+     "cue": "c1+0.8"
+    }
+   ],
+   "marks": [
+    {
+     "d": "08/09",
+     "label": "1.830,44",
+     "color": "g",
+     "cue": "c0+1"
+    },
+    {
+     "d": "26/11",
+     "label": "1.629,68",
+     "color": "r",
+     "dir": -1,
+     "cue": "c2"
+    }
+   ],
+   "lastLabel": "1.652,64",
+   "lines": [
+    {
+     "sub": "VN-Index đóng cửa 1.652,64 điểm, cách xa đỉnh 1.830,44 điểm ngày 08/09.",
+     "say": "VN-Index đóng cửa ở một nghìn sáu trăm năm mươi hai phẩy sáu bốn điểm, cách khá xa vùng một nghìn tám trăm ba mươi điểm hồi đầu tháng chín."
+    },
+    {
+     "sub": "Chỉ số đang nằm dưới MA20 (1.707,5) và dưới MA50 (1.733,5).",
+     "say": "Chỉ số đang nằm dưới cả đường trung bình hai mươi phiên, quanh một nghìn bảy trăm linh bảy, lẫn đường năm mươi phiên, quanh một nghìn bảy trăm ba mươi ba."
+    },
+    {
+     "sub": "Ngày 26/11 chỉ số từng lùi về 1.629,68 điểm; nhịp hồi sau đó chưa vượt được các đường trung bình.",
+     "say": "Ngày hai mươi sáu tháng mười một, chỉ số từng lùi về một nghìn sáu trăm hai mươi chín điểm, và nhịp hồi sau đó vẫn chưa vượt được các đường trung bình."
+    },
+    {
+     "sub": "Theo VnExpress, đây là tháng giảm thứ ba liên tiếp; VN-Index đã mất 7,4% từ đầu năm.",
+     "say": "Theo VnExpress, tháng mười một là tháng giảm thứ ba liên tiếp, và VN-Index đã mất bảy phẩy bốn phần trăm kể từ đầu năm."
+    }
+   ]
+  },
+  {
+   "type": "breadth",
+   "chip": "Độ rộng & thanh khoản",
+   "title": "Nhiều mã tăng, nhưng [r]tiền vẫn đứng ngoài[/r]",
+   "min": 8,
+   "source": "bản tin Xsigma 01/12 · DataPro (chụp 30/11 15:30)",
+   "parts": [
+    {
+     "label": "392 tăng",
+     "value": 392,
+     "color": "g",
+     "cue": "c0"
+    },
+    {
+     "label": "177",
+     "value": 177,
+     "color": "#b9ad94",
+     "cue": "c0+0.4"
+    },
+    {
+     "label": "278 giảm",
+     "value": 278,
+     "color": "r",
+     "cue": "c0+0.8"
+    }
+   ],
+   "items": [
+    {
+     "k": "A/D ratio",
+     "v": "1,41",
+     "color": "g",
+     "note": "HOSE 187 tăng / 137 giảm",
+     "cue": "c0+1.2"
+    },
+    {
+     "k": "VN30",
+     "v": "+0,45%",
+     "color": "g",
+     "note": "1.761,47 điểm",
+     "cue": "c1"
+    },
+    {
+     "k": "GTGD HOSE",
+     "v": "8.113 tỷ",
+     "color": "r",
+     "note": "-27,87% so với BQ20",
+     "cue": "c2"
+    },
+    {
+     "k": "Trần / sàn",
+     "v": "11 / 21",
+     "note": "ước tính",
+     "cue": "c2+0.8"
+    }
+   ],
+   "lines": [
+    {
+     "sub": "Độ rộng lại tích cực: 392 mã tăng, 278 mã giảm, 177 mã đứng giá.",
+     "say": "Độ rộng thị trường lại khá tích cực: ba trăm chín mươi hai mã tăng, hai trăm bảy mươi tám mã giảm."
+    },
+    {
+     "sub": "Rổ VN30 còn tăng 0,45%, lên 1.761,47 điểm.",
+     "say": "Rổ Vê En ba mươi còn tăng không phẩy bốn lăm phần trăm."
+    },
+    {
+     "sub": "Điểm yếu là thanh khoản: GTGD HOSE chỉ 8.113 tỷ đồng, thấp hơn 27,87% so với trung bình 20 phiên.",
+     "say": "Điểm yếu là thanh khoản. Giá trị giao dịch sàn HOSE chỉ tám nghìn một trăm mười ba tỷ đồng, thấp hơn hai mươi bảy phẩy tám bảy phần trăm so với trung bình hai mươi phiên."
+    },
+    {
+     "sub": "Nghĩa là giá tăng ở nhiều mã, nhưng dòng tiền lớn chưa quay lại.",
+     "say": "Nghĩa là giá tăng ở nhiều mã, nhưng dòng tiền lớn vẫn chưa quay lại."
+    }
+   ]
+  },
+  {
+   "type": "bars",
+   "chip": "Kéo & dìm chỉ số",
+   "title": "Ai kéo, ai dìm VN-Index?",
+   "min": 8,
+   "source": "bản tin Xsigma 01/12 — điểm ước lượng theo vốn hoá",
+   "groups": [
+    {
+     "k": "▲ Kéo lên (điểm)",
+     "color": "g",
+     "cue": "c0",
+     "total": "Cộng 7 mã: +5,77",
+     "items": [
+      {
+       "label": "BID",
+       "value": 1.39,
+       "text": "+1,39"
+      },
+      {
+       "label": "VCB",
+       "value": 0.88,
+       "text": "+0,88"
+      },
+      {
+       "label": "VPB",
+       "value": 0.84,
+       "text": "+0,84"
+      },
+      {
+       "label": "CTG",
+       "value": 0.74,
+       "text": "+0,74"
+      },
+      {
+       "label": "FPT",
+       "value": 0.67,
+       "text": "+0,67"
+      },
+      {
+       "label": "VNM",
+       "value": 0.66,
+       "text": "+0,66"
+      },
+      {
+       "label": "BVH",
+       "value": 0.59,
+       "text": "+0,59"
+      }
+     ]
+    },
+    {
+     "k": "▼ Dìm xuống (điểm)",
+     "color": "r",
+     "cue": "c1",
+     "items": [
+      {
+       "label": "VIC",
+       "value": 8.15,
+       "text": "-8,15"
+      },
+      {
+       "label": "VHM",
+       "value": 1.55,
+       "text": "-1,55"
+      },
+      {
+       "label": "HVN",
+       "value": 0.49,
+       "text": "-0,49"
+      },
+      {
+       "label": "GAS",
+       "value": 0.45,
+       "text": "-0,45"
+      },
+      {
+       "label": "MSN",
+       "value": 0.39,
+       "text": "-0,39"
+      },
+      {
+       "label": "BSR",
+       "value": 0.31,
+       "text": "-0,31"
+      },
+      {
+       "label": "MCH",
+       "value": 0.28,
+       "text": "-0,28"
+      }
+     ]
+    }
+   ],
+   "lines": [
+    {
+     "sub": "Bên kéo là ngân hàng, cùng FPT, VNM và BVH.",
+     "say": "Bên kéo là nhóm ngân hàng, cùng Ép Pê Tê, Vê En Em và Bê Vê Hát."
+    },
+    {
+     "sub": "Bên dìm, VIC -8,15 điểm, lớn hơn cả 7 mã kéo mạnh nhất cộng lại (+5,77).",
+     "say": "Bên dìm, riêng Vê I Xê lấy đi tám phẩy mười lăm điểm, lớn hơn cả bảy mã kéo mạnh nhất cộng lại."
+    },
+    {
+     "sub": "VHM giảm 1,52% góp thêm -1,55 điểm: nhóm Vin vẫn là biến số lớn nhất của chỉ số.",
+     "say": "Vê Hát Em giảm một phẩy năm hai phần trăm, góp thêm âm một phẩy năm lăm điểm. Nhóm Vin vẫn là biến số lớn nhất của chỉ số."
+    }
+   ]
+  },
+  {
+   "type": "bars",
+   "chip": "Diễn biến ngành",
+   "title": "Tiền xoay về [g]bảo hiểm, công nghệ[/g]",
+   "min": 8,
+   "source": "bản tin Xsigma 01/12 · chỉ số ngành ICB cấp 2",
+   "groups": [
+    {
+     "k": "Mạnh nhất (%)",
+     "color": "g",
+     "cue": "c0",
+     "lw": 330,
+     "items": [
+      {
+       "label": "Bảo hiểm",
+       "value": 4.35,
+       "text": "+4,35%"
+      },
+      {
+       "label": "Công nghệ TT",
+       "value": 3.7,
+       "text": "+3,70%"
+      },
+      {
+       "label": "Viễn thông",
+       "value": 2.81,
+       "text": "+2,81%"
+      },
+      {
+       "label": "Ngân hàng",
+       "value": 1.08,
+       "text": "+1,08%"
+      }
+     ]
+    },
+    {
+     "k": "Yếu nhất (%)",
+     "color": "r",
+     "cue": "c2",
+     "lw": 330,
+     "items": [
+      {
+       "label": "Bất động sản",
+       "value": 1.6,
+       "text": "-1,60%"
+      },
+      {
+       "label": "Dầu khí",
+       "value": 0.65,
+       "text": "-0,65%"
+      },
+      {
+       "label": "Y tế",
+       "value": 0.63,
+       "text": "-0,63%"
+      },
+      {
+       "label": "Ô tô & phụ tùng",
+       "value": 0.56,
+       "text": "-0,56%"
+      }
+     ]
+    }
+   ],
+   "lines": [
+    {
+     "sub": "Theo ngành, bảo hiểm tăng mạnh nhất +4,35%, công nghệ thông tin +3,70%.",
+     "say": "Theo ngành, bảo hiểm tăng mạnh nhất, bốn phẩy ba lăm phần trăm, tiếp theo là công nghệ thông tin, ba phẩy bảy phần trăm."
+    },
+    {
+     "sub": "FPT dẫn đầu thanh khoản toàn sàn: 800,9 tỷ đồng, giá +3,81%.",
+     "say": "Ép Pê Tê dẫn đầu thanh khoản toàn sàn với tám trăm tỷ đồng, giá tăng ba phẩy tám mốt phần trăm."
+    },
+    {
+     "sub": "Bất động sản yếu nhất -1,60%, cùng chiều với VIC và VHM.",
+     "say": "Bất động sản yếu nhất, giảm một phẩy sáu phần trăm, cùng chiều với Vê I Xê và Vê Hát Em."
+    }
+   ]
+  },
+  {
+   "type": "bars",
+   "chip": "Khối ngoại",
+   "title": "Ngoại [g]gom TCB, VNM[/g] · [r]xả MCH, VIX[/r]",
+   "min": 8,
+   "source": "bản tin Xsigma 01/12 (top 73 mã thanh khoản); CafeF 30/11 (toàn thị trường)",
+   "groups": [
+    {
+     "k": "Mua ròng (tỷ đồng)",
+     "color": "g",
+     "cue": "c0",
+     "items": [
+      {
+       "label": "TCB",
+       "value": 60.9,
+       "text": "+60,9"
+      },
+      {
+       "label": "VNM",
+       "value": 55.2,
+       "text": "+55,2"
+      },
+      {
+       "label": "GEX",
+       "value": 22.0,
+       "text": "+22,0"
+      },
+      {
+       "label": "SAB",
+       "value": 19.3,
+       "text": "+19,3"
+      },
+      {
+       "label": "VJC",
+       "value": 17.8,
+       "text": "+17,8"
+      }
+     ]
+    },
+    {
+     "k": "Bán ròng (tỷ đồng)",
+     "color": "r",
+     "cue": "c1",
+     "items": [
+      {
+       "label": "MCH",
+       "value": 42.2,
+       "text": "-42,2"
+      },
+      {
+       "label": "VIX",
+       "value": 42.2,
+       "text": "-42,2"
+      },
+      {
+       "label": "VRE",
+       "value": 27.5,
+       "text": "-27,5"
+      },
+      {
+       "label": "PVT",
+       "value": 25.7,
+       "text": "-25,7"
+      },
+      {
+       "label": "GAS",
+       "value": 21.9,
+       "text": "-21,9"
+      }
+     ]
+    }
+   ],
+   "lines": [
+    {
+     "sub": "Trên 73 mã thanh khoản cao nhất, khối ngoại mua ròng 19,5 tỷ đồng, gom mạnh TCB và VNM.",
+     "say": "Trên bảy mươi ba mã thanh khoản cao nhất, khối ngoại mua ròng mười chín phẩy năm tỷ đồng, gom mạnh Tê Xê Bê và Vê En Em."
+    },
+    {
+     "sub": "Phía bán là MCH, VIX và VRE.",
+     "say": "Phía bán là Em Xê Hát, Vê I Ích và Vê Rê E."
+    },
+    {
+     "sub": "Lưu ý: tính trên toàn thị trường, CafeF ghi nhận khối ngoại bán ròng 647 tỷ đồng, tập trung ở hai mã.",
+     "say": "Cần lưu ý: tính trên toàn thị trường, CafeF ghi nhận khối ngoại bán ròng sáu trăm bốn mươi bảy tỷ đồng, tập trung ở hai mã."
+    }
+   ]
+  },
+  {
+   "type": "map",
+   "chip": "Thế giới đêm qua",
+   "title": "[g]Phố Wall tăng[/g], [r]châu Á phân hoá[/r]",
+   "min": 8,
+   "source": "bản tin Xsigma 01/12 · DataPro lúc 08:29; VnEconomy, CafeF",
+   "view": [
+    -140,
+    -30,
+    170,
+    74
+   ],
+   "pins": [
+    {
+     "iso": [
+      "US"
+     ],
+     "label": "Nasdaq",
+     "v": "+1,45%",
+     "color": "g",
+     "dy": -110,
+     "cue": "c0"
+    },
+    {
+     "iso": [
+      "DE"
+     ],
+     "label": "DAX",
+     "v": "-0,23%",
+     "color": "r",
+     "dy": -100,
+     "cue": "c1"
+    },
+    {
+     "iso": [
+      "KR"
+     ],
+     "label": "KOSPI",
+     "v": "+1,40%",
+     "color": "g",
+     "dx": 110,
+     "dy": -130,
+     "cue": "c2"
+    },
+    {
+     "iso": [
+      "JP"
+     ],
+     "label": "Nikkei",
+     "v": "-0,12%",
+     "color": "r",
+     "dx": 70,
+     "dy": 90,
+     "cue": "c2+0.4"
+    },
+    {
+     "iso": [],
+     "at": [
+      114.2,
+      22.3
+     ],
+     "label": "Hang Seng",
+     "v": "-1,51%",
+     "color": "r",
+     "dx": -260,
+     "dy": -40,
+     "cue": "c2+0.8"
+    },
+    {
+     "iso": [
+      "VN"
+     ],
+     "label": "VN-Index",
+     "v": "-0,08%",
+     "color": "m",
+     "dx": -60,
+     "dy": 160,
+     "cue": "c3"
+    }
+   ],
+   "arcs": [
+    {
+     "from": "US",
+     "to": "VN",
+     "color": "g",
+     "lift": 260,
+     "cue": "c3"
+    }
+   ],
+   "lines": [
+    {
+     "sub": "Phố Wall tăng điểm: S&P 500 +0,64%, Nasdaq +1,45% khi cổ phiếu công nghệ được mua trở lại.",
+     "say": "Sang thị trường thế giới. Phố Wall tăng điểm, Ét và Pê năm trăm tăng không phẩy sáu bốn phần trăm, Nát-đác tăng một phẩy bốn lăm phần trăm khi cổ phiếu công nghệ được mua trở lại."
+    },
+    {
+     "sub": "Châu Âu đi ngang: DAX -0,23%, FTSE 100 -0,03%.",
+     "say": "Châu Âu gần như đi ngang, chỉ số Đắc của Đức giảm không phẩy hai ba phần trăm."
+    },
+    {
+     "sub": "Châu Á phân hoá: KOSPI +1,40%, còn Hang Seng -1,51%, Nikkei -0,12%.",
+     "say": "Châu Á phân hoá: Kốt-pi của Hàn Quốc tăng một phẩy bốn phần trăm, trong khi Hằng Sinh giảm một phẩy năm mốt phần trăm."
+    },
+    {
+     "sub": "CafeF nhận định sự khởi sắc của thị trường quốc tế là một điểm tựa cho nhịp hồi của VN-Index.",
+     "say": "Ca Phê Ép nhận định, sự khởi sắc của thị trường quốc tế là một điểm tựa cho nhịp hồi của VN-Index."
+    }
+   ]
+  },
+  {
+   "type": "kpis",
+   "chip": "Hàng hoá & tiền tệ",
+   "title": "[r]Vàng, dầu cùng giảm[/r] · USD/VND nhích lên",
+   "min": 8,
+   "source": "bản tin Xsigma 01/12 · DataPro; Dân trí 01/12",
+   "items": [
+    {
+     "k": "Vàng thế giới",
+     "icon": "gold",
+     "v": "3.592,69",
+     "color": "r",
+     "note": "USD/oz · 1N -0,94% · 1TH -11,64%",
+     "cue": "c0"
+    },
+    {
+     "k": "Dầu WTI",
+     "icon": "oil",
+     "v": "82,44",
+     "color": "r",
+     "note": "USD/thùng · 1TH -9,25%",
+     "cue": "c1"
+    },
+    {
+     "k": "Dầu Brent",
+     "icon": "oil",
+     "v": "90,57",
+     "color": "r",
+     "note": "USD/thùng · 1TH -7,93%",
+     "cue": "c1+0.5"
+    },
+    {
+     "k": "USD/VND",
+     "icon": "coin",
+     "v": "25.862,50",
+     "color": "g",
+     "note": "+0,15% · DXY 104,42",
+     "cue": "c3"
+    }
+   ],
+   "lines": [
+    {
+     "sub": "Vàng thế giới -0,94%, về 3.592,69 USD/oz, mất 11,64% trong một tháng.",
+     "say": "Giá vàng thế giới giảm không phẩy chín bốn phần trăm, về ba nghìn năm trăm chín mươi hai đô la một ounce, mất mười một phẩy sáu tư phần trăm chỉ trong một tháng."
+    },
+    {
+     "sub": "Dầu WTI 82,44 USD/thùng, giảm 9,25% trong tháng.",
+     "say": "Dầu Ê-Ti-Ai quanh tám mươi hai đô la một thùng, giảm chín phẩy hai lăm phần trăm trong tháng."
+    },
+    {
+     "sub": "Theo Dân trí: OPEC+ bất đồng, dầu Trung Đông và Nga về nhiều, thị trường tiến sát kịch bản dư cung.",
+     "say": "Theo Dân trí, nội bộ Ô Pếch cộng bất đồng, dầu từ Trung Đông và Nga về nhiều, đẩy thị trường tiến sát kịch bản dư cung."
+    },
+    {
+     "sub": "Tỷ giá USD/VND +0,15%, lên 25.862,50 đồng.",
+     "say": "Tỷ giá đô la Mỹ so với đồng Việt Nam tăng không phẩy một lăm phần trăm, lên hai mươi lăm nghìn tám trăm sáu mươi hai đồng."
+    }
+   ]
+  },
+  {
+   "type": "flow",
+   "chip": "Vĩ mô Việt Nam",
+   "title": "Chính sách tiền tệ [g]đang bơm, đang nới[/g]",
+   "min": 9,
+   "source": "CafeF, Dân trí 30/11",
+   "nodes": [
+    {
+     "id": "tt",
+     "label": "Thủ tướng",
+     "sub": "đề nghị giảm mặt bằng lãi suất cho vay",
+     "icon": "people",
+     "at": [
+      0.13,
+      0.22
+     ],
+     "cue": "c0"
+    },
+    {
+     "id": "nhnn",
+     "label": "Ngân hàng\nNhà nước",
+     "icon": "fed",
+     "at": [
+      0.5,
+      0.22
+     ],
+     "color": "b",
+     "cue": "c0+1"
+    },
+    {
+     "id": "nh",
+     "label": "Các ngân hàng",
+     "sub": "~48.900 tỷ · 180 ngày (hoán đổi 03/12)",
+     "icon": "bank",
+     "at": [
+      0.87,
+      0.22
+     ],
+     "cue": "c1+1"
+    },
+    {
+     "id": "omo",
+     "label": "Thị trường mở",
+     "sub": "bơm ròng 120.228 tỷ tuần 23/11–27/11",
+     "icon": "coin",
+     "at": [
+      0.5,
+      0.8
+     ],
+     "color": "y",
+     "cue": "c2"
+    },
+    {
+     "id": "dn",
+     "label": "Sản xuất,\nkinh doanh",
+     "sub": "lĩnh vực được ưu tiên vốn",
+     "icon": "factory",
+     "at": [
+      0.87,
+      0.8
+     ],
+     "color": "g",
+     "cue": "c3"
+    }
+   ],
+   "edges": [
+    {
+     "from": "tt",
+     "to": "nhnn",
+     "label": "chỉ đạo",
+     "color": "k",
+     "cue": "c0+1.4"
+    },
+    {
+     "from": "nhnn",
+     "to": "nh",
+     "label": "2 tỷ USD",
+     "color": "b",
+     "cue": "c1+0.4"
+    },
+    {
+     "from": "nhnn",
+     "to": "omo",
+     "color": "y",
+     "cue": "c2+0.4"
+    },
+    {
+     "from": "nh",
+     "to": "dn",
+     "label": "giảm lãi vay",
+     "color": "g",
+     "cue": "c3+0.4",
+     "bend": -40
+    }
+   ],
+   "lines": [
+    {
+     "sub": "Thủ tướng đề nghị NHNN chỉ đạo các tổ chức tín dụng tiếp tục giảm mặt bằng lãi suất cho vay.",
+     "say": "Trong nước, Thủ tướng đề nghị Ngân hàng Nhà nước chỉ đạo các tổ chức tín dụng tiếp tục giảm mặt bằng lãi suất cho vay."
+    },
+    {
+     "sub": "NHNN dự kiến hoán đổi tối đa 2 tỷ USD ngày 3/12, cung ứng gần 48.900 tỷ đồng, kỳ hạn 180 ngày.",
+     "say": "Ngân hàng Nhà nước dự kiến hoán đổi tối đa hai tỷ đô la Mỹ vào ngày ba tháng mười hai, cung ứng gần bốn mươi tám nghìn chín trăm tỷ đồng, kỳ hạn một trăm tám mươi ngày."
+    },
+    {
+     "sub": "Tuần 23/11–27/11, NHNN đã bơm ròng 120.228 tỷ đồng qua thị trường mở.",
+     "say": "Tuần trước đó, nhà điều hành đã bơm ròng hơn một trăm hai mươi nghìn tỷ đồng qua thị trường mở."
+    },
+    {
+     "sub": "Thanh khoản hệ thống dồi dào là điều kiện cần cho dòng tiền chứng khoán — nhưng chưa phải điều kiện đủ.",
+     "say": "Thanh khoản hệ thống dồi dào hơn là điều kiện cần để dòng tiền quay lại chứng khoán, nhưng chưa phải là điều kiện đủ."
+    }
+   ]
+  },
+  {
+   "type": "news",
+   "chip": "Doanh nghiệp",
+   "title": "Tin doanh nghiệp đáng chú ý",
+   "min": 9,
+   "source": "CafeF, VnExpress 30/11–01/12",
+   "items": [
+    {
+     "tag": "TCB",
+     "icon": "shield",
+     "color": "g",
+     "title": "Moody's nâng hạng Techcombank",
+     "text": "Xếp hạng tiền gửi và nhà phát hành dài hạn từ Ba3 lên **Ba2**, triển vọng Ổn định.",
+     "cue": "c0"
+    },
+    {
+     "tag": "VIC",
+     "icon": "car",
+     "color": "r",
+     "title": "VinFast mua nhà máy ô tô ở Mexico",
+     "text": "Mua toàn bộ cổ phần COMPAS — chủ nhà máy Mercedes-Benz và Nissan ở Aguascalientes.",
+     "cue": "c1"
+    },
+    {
+     "tag": "VHM",
+     "icon": "house",
+     "color": "y",
+     "title": "Vinhomes lập công ty BĐS",
+     "v": "~3.700 tỷ",
+     "text": "vốn góp thành lập công ty con kinh doanh bất động sản.",
+     "cue": "c2"
+    },
+    {
+     "tag": "NVL",
+     "icon": "bank",
+     "color": "p",
+     "title": "Novaland bảo lãnh vay",
+     "v": "~2.200 tỷ",
+     "text": "cho hai công ty con: Trường Tây và Phát triển Đất Việt.",
+     "cue": "c3"
+    }
+   ],
+   "lines": [
+    {
+     "sub": "TCB: Moody's nâng xếp hạng từ Ba3 lên Ba2, triển vọng Ổn định — cùng phiên khối ngoại gom 60,9 tỷ đồng.",
+     "say": "Tê Xê Bê được Mút-đi nâng xếp hạng tín nhiệm từ Ba ba lên Ba hai, triển vọng ổn định, đúng phiên khối ngoại gom mạnh nhất mã này."
+    },
+    {
+     "sub": "VinFast mua lại nhà máy sản xuất ô tô của Mercedes-Benz và Nissan tại Mexico.",
+     "say": "VinFast mua lại toàn bộ cổ phần công ty sở hữu nhà máy ô tô của Mẹc-xê-đét và Nít-xan tại Mê-hi-cô."
+    },
+    {
+     "sub": "Vinhomes góp vốn lập công ty con kinh doanh bất động sản, vốn gần 3.700 tỷ đồng.",
+     "say": "Vinhomes góp vốn lập công ty con kinh doanh bất động sản, vốn gần ba nghìn bảy trăm tỷ đồng."
+    },
+    {
+     "sub": "Novaland bảo lãnh cho hai công ty con vay gần 2.200 tỷ đồng.",
+     "say": "Còn Novaland bảo lãnh cho hai công ty con vay gần hai nghìn hai trăm tỷ đồng."
+    }
+   ]
+  },
+  {
+   "type": "calendar",
+   "chip": "Lịch tuần này",
+   "title": "Tâm điểm: [y]bảng lương Mỹ tối Thứ Sáu[/y]",
+   "min": 9,
+   "source": "ForexFactory (impact High, giờ GMT+7); Dân trí",
+   "days": [
+    {
+     "d": "Thứ Ba 01/12",
+     "tag": "HÔM NAY",
+     "today": true,
+     "cue": "c0",
+     "events": [
+      {
+       "t": "15:15",
+       "flag": "AU",
+       "k": "Thống đốc RBA phát biểu",
+       "color": "y"
+      }
+     ]
+    },
+    {
+     "d": "Thứ Tư 02/12",
+     "cue": "c0+0.8",
+     "events": [
+      {
+       "t": "07:30",
+       "flag": "AU",
+       "k": "GDP quý",
+       "v": "0,5%",
+       "color": "b"
+      },
+      {
+       "t": "14:30",
+       "flag": "CH",
+       "k": "CPI tháng",
+       "v": "-0,2%",
+       "color": "b"
+      }
+     ]
+    },
+    {
+     "d": "Thứ Năm 03/12",
+     "cue": "c1",
+     "events": [
+      {
+       "t": "",
+       "flag": "VN",
+       "k": "NHNN hoán đổi tối đa 2 tỷ USD",
+       "color": "r"
+      }
+     ]
+    },
+    {
+     "d": "Thứ Sáu 04/12",
+     "cue": "c2",
+     "events": [
+      {
+       "t": "20:30",
+       "flag": "US",
+       "k": "Việc làm phi nông nghiệp",
+       "v": "94K",
+       "color": "r"
+      },
+      {
+       "t": "20:30",
+       "flag": "US",
+       "k": "Thất nghiệp",
+       "v": "4,1%",
+       "color": "r"
+      },
+      {
+       "t": "20:30",
+       "flag": "CA",
+       "k": "Việc làm",
+       "v": "19,2K",
+       "color": "b"
+      }
+     ]
+    }
+   ],
+   "lines": [
+    {
+     "sub": "Chiều nay 15:15, Thống đốc Ngân hàng Trung ương Úc phát biểu.",
+     "say": "Lịch tuần này. Ba giờ mười lăm chiều nay, Thống đốc Ngân hàng Trung ương Úc phát biểu."
+    },
+    {
+     "sub": "Thứ Năm 03/12: NHNN thực hiện đợt hoán đổi ngoại tệ.",
+     "say": "Thứ Năm, Ngân hàng Nhà nước thực hiện đợt hoán đổi ngoại tệ."
+    },
+    {
+     "sub": "Tối Thứ Sáu: việc làm phi nông nghiệp Mỹ, đồng thuận 94K, thấp hơn mức 165K kỳ trước.",
+     "say": "Tâm điểm là tối thứ Sáu: số việc làm phi nông nghiệp của Mỹ, dự báo chỉ tăng chín mươi bốn nghìn, thấp hơn mức một trăm sáu mươi lăm nghìn kỳ trước."
+    },
+    {
+     "sub": "Số liệu Mỹ chi phối kỳ vọng lãi suất Fed, chỉ số USD và tỷ giá USD/VND, qua đó tác động dòng vốn ngoại.",
+     "say": "Số liệu Mỹ chi phối kỳ vọng lãi suất của Phét, chỉ số đô la và tỷ giá, qua đó tác động tới dòng vốn ngoại vào chứng khoán Việt Nam."
+    }
+   ]
+  },
+  {
+   "type": "conclusion",
+   "chip": "Hôm nay theo dõi",
+   "title": "Bốn điều cần để mắt",
+   "min": 9,
+   "icon": "calendar",
+   "bullets": [
+    {
+     "text": "VN-Index có giữ được vùng [y]1.630–1.640[/y] điểm?",
+     "cue": "c0"
+    },
+    {
+     "text": "Thanh khoản có trở lại gần mức [y]trung bình 20 phiên[/y]?",
+     "cue": "c1"
+    },
+    {
+     "text": "Nhóm Vin còn [r]dìm chỉ số[/r] hay chững lại?",
+     "cue": "c2"
+    },
+    {
+     "text": "Bảng lương Mỹ tối [y]04/12[/y] và đợt hoán đổi của NHNN.",
+     "cue": "c3"
+    }
+   ],
+   "disclaimer": "Bản tin tổng hợp tự động từ DataPro, 10 nguồn RSS báo chí và lịch ForexFactory; chỉ phục vụ tham khảo, không phải khuyến nghị mua bán chứng khoán.",
+   "discCue": "c3+1",
+   "lines": [
+    {
+     "sub": "Một: VN-Index có giữ được vùng 1.630–1.640 điểm — vùng hỗ trợ mà MBS nhắc tới.",
+     "say": "Tóm lại, hôm nay có bốn điều cần để mắt. Một, VN-Index có giữ được vùng một nghìn sáu trăm ba mươi đến một nghìn sáu trăm bốn mươi điểm, vùng hỗ trợ mà Em Bê Ét nhắc tới."
+    },
+    {
+     "sub": "Hai: thanh khoản có trở lại gần mức trung bình 20 phiên.",
+     "say": "Hai, thanh khoản có trở lại gần mức trung bình hai mươi phiên hay không."
+    },
+    {
+     "sub": "Ba: nhóm Vin còn dìm chỉ số hay chững lại.",
+     "say": "Ba, nhóm Vin còn tiếp tục dìm chỉ số, hay đã chững lại."
+    },
+    {
+     "sub": "Bốn: bảng lương Mỹ tối Thứ Sáu và đợt hoán đổi ngoại tệ của NHNN.",
+     "say": "Và bốn, bảng lương Mỹ tối thứ Sáu cùng đợt hoán đổi ngoại tệ của Ngân hàng Nhà nước."
+    }
+   ]
+  },
+  {
+   "type": "outro",
+   "min": 6,
+   "text": "Cảm ơn quý nhà đầu tư đã theo dõi\nbản tin sáng Xsigma",
+   "cta": "ĐĂNG KÝ KÊNH",
+   "small": "Bản tin chỉ phục vụ tham khảo, không phải khuyến nghị mua bán chứng khoán.",
+   "lines": [
+    {
+     "sub": "Cảm ơn quý nhà đầu tư đã theo dõi. Hẹn gặp lại trong bản tin sáng mai.",
+     "say": "Cảm ơn quý nhà đầu tư đã theo dõi. Hẹn gặp lại quý vị trong bản tin sáng mai, cùng Xích ma."
+    }
+   ]
+  }
+ ]
+}
