@@ -130,7 +130,7 @@ def main() -> int:
     parser.add_argument("--config", default="../third-eyes.json")
     parser.add_argument("--shadow-state", default="../.third-eyes-shadow")
     parser.add_argument("--state-dir", required=True)
-    parser.add_argument("--limit", type=int, default=3, choices=(2, 3))
+    parser.add_argument("--limit", type=int, default=3, choices=(1, 2, 3))
     parser.add_argument("--signal-id", action="append", default=[],
                         help="Replay a specific active shadow signal ID; repeat for each signal")
     args = parser.parse_args()

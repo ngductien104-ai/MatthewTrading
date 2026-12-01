@@ -287,7 +287,10 @@ def test_local_only_and_bad_citations_fail_dag(tmp_path):
             return await run_agents(settings, store, [candidate], client=client)
     result = asyncio.run(execute())
     assert result["status"] == "failed"
-    assert set(result["reports"]) == {"task_scout"}
+    assert set(result["reports"]) == {"task_scout", "task_company", "task_commander"}
+    assert result["reports"]["task_commander"]["findings"] == []
+    assert result["signal_outcomes"][candidate.id]["status"] == "failed"
+    assert any(candidate.id in gap for gap in result["reports"]["task_commander"]["gaps"])
 
 
 def test_third_eyes_routes_only_matching_domains_and_loads_snapshots(tmp_path):
@@ -354,6 +357,98 @@ def test_third_eyes_shards_multi_signal_batch_and_merges_losslessly(tmp_path):
     assert {finding["signal_id"] for finding in result["reports"]["task_company"]["findings"]} == {
         first.id, second.id,
     }
+
+
+def test_third_eyes_partial_ai_failure_preserves_successful_finding(tmp_path):
+    settings = Settings(state_dir=str(tmp_path), local_model="local")
+    store = Store(tmp_path)
+    first = signal()
+    first = first.model_copy(update={"snapshot": store.document({"entity": "VCB"})})
+    second = first.model_copy(update={"id": "second", "entity": "FPT",
+                                      "snapshot": store.document({"entity": "FPT"})})
+    calls = []
+
+    def handler(request):
+        payload = json.loads(request.content)
+        current = json.loads(payload["messages"][1]["content"])["evidence"]["signals"][0]
+        calls.append(current["id"])
+        report = {"summary": "Một signal", "findings": [{
+            "signal_id": current["id"], "explanation": current["entity"],
+            "evidence_ids": [current["snapshot"] if current["id"] == first.id else "fake"],
+            "contradictions": [], "limitations": [],
+        }], "gaps": []}
+        return httpx.Response(200, json={"message": {"content": json.dumps(report)}})
+
+    async def execute():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            return await run_agents(settings, store, [first, second], client=client)
+
+    result = asyncio.run(execute())
+    assert result["status"] == "failed"
+    assert result["signal_outcomes"][first.id] == {"status": "completed", "error": None}
+    assert result["signal_outcomes"][second.id]["status"] == "failed"
+    assert {finding["signal_id"] for finding in result["reports"]["task_commander"]["findings"]} == {first.id}
+    assert calls == [first.id, second.id, second.id]
+
+
+def test_service_persists_partial_ai_outcomes_without_losing_quant_signals(tmp_path, monkeypatch):
+    service = Service(Settings(state_dir=str(tmp_path), local_model="local", ai_enabled=True))
+    first = signal()
+    first = first.model_copy(update={"snapshot": service.store.document({"entity": "VCB"})})
+    second = first.model_copy(update={"id": "second", "entity": "FPT",
+                                      "snapshot": service.store.document({"entity": "FPT"})})
+    service.store.publish(first)
+    service.store.publish(second)
+
+    async def partial(*args, **kwargs):
+        return {"status": "failed", "signal_outcomes": {
+            first.id: {"status": "completed", "error": None},
+            second.id: {"status": "failed", "error": "Bad local citation"},
+        }, "reports": {}}
+
+    monkeypatch.setattr("src.third_eyes.service.run_agents", partial)
+    asyncio.run(service.narrate_once())
+    persisted_first = service.store.signal(first.id)
+    persisted_second = service.store.signal(second.id)
+    assert persisted_first.ai_status == "completed"
+    assert persisted_first.state != "expired"
+    assert (persisted_first.value, persisted_first.threshold, persisted_first.snapshot) == (
+        first.value, first.threshold, first.snapshot)
+    assert persisted_second.ai_status == "failed"
+    assert persisted_second.ai_error == "Bad local citation"
+    assert persisted_second.state != "expired"
+    assert (persisted_second.value, persisted_second.threshold, persisted_second.snapshot) == (
+        second.value, second.threshold, second.snapshot)
+
+
+def test_failed_domain_does_not_block_other_domain_synthesis(tmp_path):
+    settings = Settings(state_dir=str(tmp_path), local_model="local")
+    store = Store(tmp_path)
+    company = signal()
+    company = company.model_copy(update={"snapshot": store.document({"entity": "VCB"})})
+    market = company.model_copy(update={"id": "market", "domain": "market", "entity": "VNINDEX",
+                                        "snapshot": store.document({"entity": "VNINDEX"})})
+
+    def handler(request):
+        payload = json.loads(request.content)
+        current = json.loads(payload["messages"][1]["content"])["evidence"]["signals"][0]
+        report = {"summary": "Một signal", "findings": [{
+            "signal_id": current["id"], "explanation": current["entity"],
+            "evidence_ids": [current["snapshot"] if current["domain"] == "company" else "fake"],
+            "contradictions": [], "limitations": [],
+        }], "gaps": []}
+        return httpx.Response(200, json={"message": {"content": json.dumps(report)}})
+
+    async def execute():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            return await run_agents(settings, store, [company, market], client=client)
+
+    result = asyncio.run(execute())
+    assert result["status"] == "failed"
+    assert result["signal_outcomes"][company.id]["status"] == "completed"
+    assert result["signal_outcomes"][market.id]["status"] == "failed"
+    assert {finding["signal_id"] for finding in result["reports"]["task_commander"]["findings"]} == {company.id}
+    assert any(market.id in gap for gap in result["reports"]["task_commander"]["gaps"])
 
 
 def test_title_only_evidence_and_original_limitations_cannot_be_hidden(tmp_path):
@@ -459,6 +554,9 @@ def test_company_sources_added_without_persisting_account(tmp_path):
     service.sync_company_sources()
     assert len(service.settings.sources) == 4
     assert {s.kind for s in service.settings.sources} == {"price", "fundamental", "news"}
+    price = next(s for s in service.settings.sources if s.id == "company_VCB_price")
+    assert price.kwargs["session_morning_final_bar_close"] == "11:26"
+    assert price.kwargs["session_final_bar_close"] == "14:46"
     service.store.set("coverage:company_VCB_price", {"status": "available", "rows": 42})
     restarted = Service(Settings(state_dir=str(tmp_path), watchlist=["VCB"]))
     restarted.sync_company_sources()

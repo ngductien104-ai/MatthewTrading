@@ -148,6 +148,7 @@ async def run_agents(settings, store, signals, *, preset="third_eyes_watch", cli
     tasks = {t.id: t for t in run.tasks}
     reports = {}
     task_durations = {}
+    signal_errors = {}
     owned = client is None
     client = client or httpx.AsyncClient(trust_env=False, follow_redirects=False)
     try:
@@ -228,6 +229,8 @@ async def run_agents(settings, store, signals, *, preset="third_eyes_watch", cli
                             for finding in report.findings:
                                 if finding.signal_id not in request_ids or not set(finding.evidence_ids) <= allowed:
                                     raise ValueError("Agent cited evidence outside its supplied pack")
+                            if request_ids and {finding.signal_id for finding in report.findings} != request_ids:
+                                raise ValueError("Local report omitted a supplied signal")
                             report = preserve_evidence_limitations(report, request_signals, snapshots)
                             return report.model_dump(mode="json")
                         except (httpx.HTTPError, ValueError, KeyError) as exc:
@@ -243,8 +246,13 @@ async def run_agents(settings, store, signals, *, preset="third_eyes_watch", cli
                         # inference, then combine without rewording any finding.
                         batches = [[signal] for signal in task_signals] if len(task_signals) > 1 else [task_signals]
                         for batch in batches:
-                            pieces.append(await asyncio.wait_for(
-                                request_report(batch), timeout=settings.ai_timeout_seconds))
+                            try:
+                                pieces.append(await asyncio.wait_for(
+                                    request_report(batch), timeout=settings.ai_timeout_seconds))
+                            except (ValueError, asyncio.TimeoutError) as exc:
+                                if preset != "third_eyes_watch" or len(batch) != 1:
+                                    raise
+                                signal_errors[batch[0].id] = str(exc)[:200] or type(exc).__name__
                         report = AgentReport(
                             summary=f"Tổng hợp nguyên trạng {len(pieces)} lượt phân tích bounded.",
                             findings=[Finding.model_validate(finding) for piece in pieces
@@ -252,6 +260,12 @@ async def run_agents(settings, store, signals, *, preset="third_eyes_watch", cli
                             gaps=list(dict.fromkeys(gap for piece in pieces
                                                    for gap in piece.get("gaps", []))),
                         ).model_dump(mode="json")
+                        if signal_errors:
+                            report["gaps"].extend(f"AI lỗi cho signal {signal_id}: {error}"
+                                                  for signal_id, error in signal_errors.items()
+                                                  if signal_id in {s.id for s in task_signals})
+                        # A completely failed domain still produces an explicit
+                        # gap, so Commander can retain findings from other domains.
                     reports[task_id] = report
                     task.summary = json.dumps(report, ensure_ascii=False)
                     task.status = TaskStatus.completed
@@ -261,11 +275,23 @@ async def run_agents(settings, store, signals, *, preset="third_eyes_watch", cli
                 task_durations[task.id] = round(time.perf_counter() - task_started, 3)
                 runs.update_run(run)
                 store.event("swarm", {"run_id": run.id, "agent": task.agent_id, "status": task.status.value})
-        run.status = RunStatus.completed if all(t.status == TaskStatus.completed for t in run.tasks) else RunStatus.failed
+        run.status = (RunStatus.completed if not signal_errors and
+                      all(t.status == TaskStatus.completed for t in run.tasks) else RunStatus.failed)
         run.final_report = json.dumps(reports, ensure_ascii=False)
         run.completed_at = utcnow().isoformat()
         runs.update_run(run)
+        final_findings = {finding["signal_id"] for finding in
+                          reports.get("task_commander", {}).get("findings", [])}
+        signal_outcomes = {}
+        if preset == "third_eyes_watch":
+            for signal in signals:
+                error = signal_errors.get(signal.id)
+                if error is None and signal.id not in final_findings:
+                    error = "No valid final finding for this signal"
+                signal_outcomes[signal.id] = {"status": "failed" if error else "completed",
+                                               "error": error}
         return {"run_id": run.id, "status": run.status.value, "reports": reports,
+                "signal_outcomes": signal_outcomes,
                 "routed_domains": routed_domains,
                 "task_durations_seconds": task_durations,
                 "duration_seconds": round(time.perf_counter() - started, 3)}

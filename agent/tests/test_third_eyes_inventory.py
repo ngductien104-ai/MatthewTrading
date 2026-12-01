@@ -113,3 +113,17 @@ def test_intraday_freshness_uses_vendor_final_bar_contract_after_close():
     assert result["session_fresh"] is True
     assert result["expected_session_close"] == final_bar.isoformat()
     assert session_freshness(source, final_bar-timedelta(minutes=1), after_close)["session_fresh"] is False
+
+
+def test_intraday_freshness_uses_vendor_morning_final_bar_during_lunch():
+    source = SourceSpec(id="fpt", kind="price", domain="company", indicator="fpt",
+                        entity="FPT", unit="thousand_VND", group="price",
+                        kwargs={"interval": "1m", "session_morning_final_bar_close": "11:26",
+                                "session_final_bar_close": "14:46"})
+    lunch = datetime(2026, 9, 15, 5, tzinfo=timezone.utc)  # 12:00 Vietnam
+    morning_final_bar = datetime(2026, 9, 15, 4, 26, tzinfo=timezone.utc)
+    result = session_freshness(source, morning_final_bar, lunch)
+    assert result["session_fresh"] is True
+    assert result["expected_session_close"] == morning_final_bar.isoformat()
+    assert session_freshness(
+        source, morning_final_bar-timedelta(minutes=1), lunch)["session_fresh"] is False

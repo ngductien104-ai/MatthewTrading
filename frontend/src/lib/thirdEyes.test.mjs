@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ThirdEyesClient } from './thirdEyes.ts';
 
-test('bearer stays in headers; signals and ack use the versioned contract', async () => {
+test('bearer stays in headers and the complete versioned contract is reachable', async () => {
   const original = globalThis.fetch;
   const calls = [];
   globalThis.fetch = async (url, options) => {
@@ -10,11 +10,33 @@ test('bearer stays in headers; signals and ack use the versioned contract', asyn
     return new Response(JSON.stringify({items: [], total: 0}), {status: 200});
   };
   try {
-    const client = new ThirdEyesClient('http://localhost:8790', () => 'secret');
-    assert.equal((await client.signals()).total, 0);
+    const client = new ThirdEyesClient('http://localhost:8790/', () => 'secret');
+    await client.health();
+    await client.coverage();
+    await client.inventory();
+    await client.indicators();
+    await client.portfolio();
+    assert.equal((await client.signals({domain: 'company', entity: 'FPT', active: false, offset: 5})).total, 0);
+    await client.signal('a/b');
+    await client.evidence('hash/value');
     await client.acknowledge('a/b');
-    assert.equal(calls[1].options.method, 'POST');
-    assert.match(calls[1].url, /a%2Fb\/ack$/);
+    assert.deepEqual(calls.slice(0, 5).map(call => new URL(call.url).pathname), [
+      '/third-eyes/v1/health',
+      '/third-eyes/v1/coverage',
+      '/third-eyes/v1/inventory',
+      '/third-eyes/v1/indicators',
+      '/third-eyes/v1/portfolio',
+    ]);
+    const signalQuery = new URL(calls[5].url);
+    assert.equal(signalQuery.searchParams.get('limit'), '500');
+    assert.equal(signalQuery.searchParams.get('domain'), 'company');
+    assert.equal(signalQuery.searchParams.get('entity'), 'FPT');
+    assert.equal(signalQuery.searchParams.get('active'), 'false');
+    assert.equal(signalQuery.searchParams.get('offset'), '5');
+    assert.match(calls[6].url, /a%2Fb$/);
+    assert.match(calls[7].url, /hash%2Fvalue$/);
+    assert.equal(calls[8].options.method, 'POST');
+    assert.match(calls[8].url, /a%2Fb\/ack$/);
     assert.equal(calls[0].options.headers.Authorization, 'Bearer secret');
     assert.ok(calls.every(c => !c.url.includes('secret')));
   } finally { globalThis.fetch = original; }

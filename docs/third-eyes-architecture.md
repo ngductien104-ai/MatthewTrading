@@ -217,3 +217,91 @@ giao dịch bị cấm. Kết quả đóng gate chức năng batch P3 non-produc
 độ đúng headline hoặc suy luận nhân quả, không đạt SLA realtime và không thay thế P2 certificate.
 Các UAT sau có thể chọn signal ID explicit để so sánh có thể tái lập. Mọi rule vẫn candidate/Radar;
 production/Fincept tiếp tục khóa.
+
+## 15. Cô lập lỗi AI theo signal trong P3
+
+Executor P3 xử lý từng signal trong request bounded riêng và trả `signal_outcomes` cùng gap
+cho mỗi lỗi citation/timeout. Nếu một domain lỗi hoàn toàn, task domain vẫn hoàn thành với gap
+rõ ràng để Commander không bị chặn và không làm mất finding của domain khỏe; run tổng thể
+vẫn `failed` để không che lỗi. Service cập nhật `ai_status` và `ai_error` theo từng signal,
+không đổi trạng thái signal định lượng. Báo cáo thiếu finding cho signal được từ chối. Test
+MockTransport xác nhận lỗi một signal cùng domain và lỗi cả domain market không làm mất
+finding company. Smoke Ollama local trên FPT shadow sau thay đổi đạt 94,199 giây và quality
+gate; lỗi model thật chưa được diễn tập. Đây là khả năng chịu lỗi UAT, không phải SLA hoặc
+chứng nhận rule. Shadow tiếp tục chạy chỉ-quant, production/Fincept vẫn khóa.
+
+## 16. Contract tích hợp Fincept đã đồng bộ
+
+Ngày 15/09/2026, client `frontend/src/lib/thirdEyes.ts` đã đồng bộ các trường định lượng còn thiếu
+(`feature_value`, `threshold_unit`, `rule_status`, `source_detail`, `ai_error`), validation và portfolio.
+Client có method cho health, coverage, inventory, indicators, portfolio, signal list/filter, detail,
+evidence, ack và SSE reconnect; Bearer chỉ đi qua header và các thành phần URL được encode. TypeScript
+production build đạt, test contract Node đạt 2/2 và toàn bộ frontend đạt 202/202 với cấu hình
+`--localstorage-file` tạm cần cho Node 26. Đây là contract dùng để tích hợp với checkout native;
+production vẫn chưa hoàn tất cho tới khi build và E2E desktop/token/restart đạt.
+
+## 17. Freshness phiên sáng của feed một phút
+
+Kiểm tra shadow lúc nghỉ trưa 15/09/2026 cho thấy feed FPT/HPG/MWG kết thúc bar phiên sáng ở
+11:26, trong khi freshness cũ mặc định 11:30 và tạo sáu gap stale giả dù query thành công. Contract
+intraday nay hỗ trợ `session_morning_final_bar_close` riêng; source watchlist đặt 11:26 và vẫn giữ
+`session_final_bar_close=14:46`. Soak FPT cô lập 15 giây xác nhận expected/actual 11:26,
+`session_fresh=true`, 257 bar và max queue age 0,051 giây. Shadow được restart trên cùng state để nạp
+contract; thay đổi này sửa coverage vận hành, không chứng nhận rule hay SLA production.
+
+## 18. Checkpoint tích hợp native Fincept
+
+Checkout đích nằm tại `FinceptTerminal/`, nhánh `main`, commit
+`cc342e3367a586e24c6f5a7c85a41599bdd77be0` từ fork `ngductien104-ai/FinceptTerminal`; upstream chuẩn
+là `Fincept-Corporation/FinceptTerminal`. Kiểm tra toàn repo tại checkpoint này không tìm thấy NEXUS,
+Third Eyes hoặc bridge tương ứng, nên lớp native được xây trực tiếp theo contract REST/SSE đã kiểm thử
+ở backend thay vì giả định mã của workspace web đã được đồng bộ.
+
+Native integration đặt HTTP/SSE trong `services/third_eyes/ThirdEyesService`, còn
+`screens/third_eyes/ThirdEyesScreen` chỉ điều phối UI qua signal/slot. Client gọi health, coverage,
+inventory, portfolio, signal list/filter, detail, evidence và ack; stream SSE ghép frame UTF-8 phân
+mảnh, bỏ heartbeat/frame lỗi, loại event có ID không tăng và reconnect lũy tiến với cả `after` lẫn
+`Last-Event-ID`. Tier/domain/entity là screen state nhẹ; cursor còn được mirror vào setting
+`third_eyes.event_cursor` ngay khi nhận event để chịu được restart. Endpoint lưu trong settings và
+bearer token lưu bằng `SecureStorage` (DPAPI user-scope trên Windows); token chỉ xuất hiện trong
+Authorization header, không đi vào URL, log hoặc layout state.
+
+Màn hình được đăng ký lazy với `DockScreenRouter`, Navigate menu và Command Bar. Nó hiển thị bốn miền
+macro/market/sector/company, Radar/Priority, inventory readiness/gaps, portfolio context, validation,
+limitations, evidence và acknowledgement, kèm nhãn observation-only. Parser SSE có Qt Core unit test.
+Tại máy bàn giao chưa có CMake, Ninja, Qt 6.8.3 hoặc MSVC 19.40+, do đó mới xác minh được cấu trúc,
+contract và `git diff --check`; chưa có binary hay E2E desktop. Production API/token cũng đang khóa.
+Mã NEXUS, Bridge và checkpoint từ workspace web ngoài repo vẫn là đầu vào bắt buộc trước khi tuyên bố
+tích hợp đầy đủ hoặc thay thế lớp transport native này.
+
+## 19. Gate 2 — diễn tập lỗi nguồn loopback trên tiến trình UAT
+
+Ngày 15/09/2026, `agent/scripts/uat_third_eyes_network_outage.py` tạo state UAT mới, chạy bốn tiến trình
+collector thật với CPI mẫu qua HTTP loopback, không gọi NSO hay vnstock, không token/API/AI. Một lần nguồn
+khỏe nạp observation point-in-time; hai lần HTTP 503 chuyển coverage sang `unavailable` rồi `backoff`;
+nguồn phục hồi sau cooldown trả `available` và reset số lỗi liên tiếp. Signal synthetic, ack, job store,
+lease và outbox cursor giữ qua các lần restart; replay sau cursor đầu trả đầy đủ event mới theo ID tăng.
+Report private nằm tại `.third-eyes-network-uat-20260915-082222-108327/uat-report.json`; 8/8 check đạt.
+`scripts/check-third-eyes-shadow.py` cung cấp snapshot shadow chỉ đọc, tách queue-age hiện tại khỏi
+high-water lịch sử để tránh đánh đồng backlog hiện tại với downtime cũ. Bộ đếm phiên chỉ nhận
+bar đã đóng và được nhận cùng ngày trên tất cả source giá/khối lượng FPT/HPG/MWG, loại backfill
+nhận sau ngày bar. Tại 15:27 Asia/Bangkok, chỉ phiên 15/09/2026 hoàn chỉnh: 1/20, còn 19 phiên;
+đây chỉ là tiến độ vận hành, không phải chứng nhận rule hay chất lượng nguồn.
+
+Đây là UAT có endpoint giả trên cùng máy, **chưa đóng** yêu cầu gián đoạn mạng thực với nguồn vendor,
+chưa kiểm chứng SSE qua Fincept desktop, chưa chứng nhận rule/SLA hoặc bật production. Collector shadow
+30 ngày tiếp tục chạy state riêng; mọi state UAT cũ được bảo toàn.
+
+## 20. Tiếp tục native Fincept và kiểm tra ratchet
+
+Màn hình native đã chuyển CSS Third Eyes vào QSS toàn ứng dụng, hiển thị thêm số nguồn coverage và
+số indicator. REST/SSE bỏ phản hồi muộn sau khi thay endpoint hoặc token; SSE chỉ tăng cursor và giới hạn frame chưa hoàn tất
+ở 1 MiB; lỗi HTTP được báo rõ. Parser có Qt Test và suite `--selftest-third-eyes` để PR CI chạy trên
+binary khi có toolchain. `git diff --check`, kiểm tra whitespace file mới và cú pháp script CI đạt.
+
+Ratchet kiến trúc của checkout vẫn báo 5.205 `setStyleSheet()` so với baseline 5.200. Scan read-only
+trên đúng `HEAD cc342e3` cho thấy 5.205 cuộc gọi đã có sẵn; mã Third Eyes mới không thêm cuộc gọi
+nào. Baseline không được nâng; cần cleanup riêng trong Fincept trước khi workflow ratchet đạt. Máy
+hiện chưa có CMake/Ninja/Qt/MSVC để compile hoặc chạy desktop E2E. Checkpoint chi tiết ở
+`FinceptTerminal/docs/THIRD_EYES_INTEGRATION_CHECKPOINT.md`; NEXUS/Bridge từ workspace web ngoài
+checkout vẫn chưa được bàn giao.

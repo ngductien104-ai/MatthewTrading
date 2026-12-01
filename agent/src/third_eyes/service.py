@@ -110,10 +110,12 @@ class Service:
                 SourceSpec(id=f"company_{symbol}_price", kind="price", domain="company", indicator=f"company_{symbol}_price",
                            entity=symbol, unit="thousand_VND", group="price", value_column="close",
                            cadence_seconds=60, kwargs={"interval":"1m", "history_days":7,
+                           "session_morning_final_bar_close":"11:26",
                            "session_final_bar_close":"14:46"}, max_age_seconds=600),
                 SourceSpec(id=f"company_{symbol}_volume", kind="price", domain="company", indicator=f"company_{symbol}_volume",
                            entity=symbol, unit="shares", group="liquidity", value_column="volume",
                            cadence_seconds=60, kwargs={"interval":"1m", "history_days":7,
+                           "session_morning_final_bar_close":"11:26",
                            "session_final_bar_close":"14:46"}, max_age_seconds=600),
                 SourceSpec(id=f"company_{symbol}_profit", kind="fundamental", domain="company", indicator=f"company_{symbol}_profit",
                            entity=symbol, unit="VND", group="earnings", method="income_statement", date_column="period",
@@ -385,7 +387,10 @@ class Service:
                 signal = self.store.signal(old.id)
                 if signal is None or signal.snapshot != old.snapshot:
                     continue
-                signal.ai_status = "completed" if result["status"] == "completed" else "failed"
+                outcome = result.get("signal_outcomes", {}).get(old.id)
+                signal.ai_status = (outcome["status"] if outcome else
+                                    "completed" if result["status"] == "completed" else "failed")
+                signal.ai_error = outcome.get("error") if outcome else None
                 signal.analysis = result
                 self.store.publish(signal)
             return result

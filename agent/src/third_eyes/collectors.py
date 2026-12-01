@@ -65,6 +65,8 @@ def latest_expected_intraday_bar(spec: SourceSpec, now: datetime, holidays=()) -
         raise ValueError("Supported intraday intervals: 1m, 5m, 15m")
     step = timedelta(minutes=int(interval[:-1]))
     final_time = time.fromisoformat(spec.kwargs.get("session_final_bar_close", "15:15"))
+    morning_final_time = time.fromisoformat(
+        spec.kwargs.get("session_morning_final_bar_close", "11:30"))
     local = now.astimezone(VN)
     day = local.date()
 
@@ -80,7 +82,7 @@ def latest_expected_intraday_bar(spec: SourceSpec, now: datetime, holidays=()) -
         return final_close(day).astimezone(timezone.utc)
 
     morning_open = datetime.combine(day, time(9), VN)
-    morning_close = datetime.combine(day, time(11, 30), VN)
+    morning_close = datetime.combine(day, morning_final_time, VN)
     afternoon_open = datetime.combine(day, time(13), VN)
     if local < morning_close:
         completed = int((local - morning_open) // step)
@@ -99,7 +101,7 @@ def latest_expected_intraday_bar(spec: SourceSpec, now: datetime, holidays=()) -
 
 
 def session_freshness(spec: SourceSpec, latest: datetime | None, now: datetime, holidays=()) -> dict:
-    """Evaluate EOD freshness independently from a coarse max-age threshold."""
+    """Evaluate exchange-session freshness independently from a coarse max-age threshold."""
     if spec.kind not in {"price", "sector"}:
         return {"session_fresh": None, "expected_session_close": None}
     interval = spec.kwargs.get("interval", "1D")
