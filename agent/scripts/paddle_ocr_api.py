@@ -182,9 +182,18 @@ def process(src: str, docs: Path, out: Path, job_url: str, token: str) -> None:
     with tempfile.TemporaryDirectory() as tmp:
         plan = chunks(path, Path(tmp))
         if src.startswith("http") and pages(path) <= MAX_PAGES:
-            plan = [(1, src)]  # gửi link: nhanh hơn upload hàng trăm lần
-        for start, part in plan:
-            for i, res in enumerate(run_job(part, job_url, token)):
+            try:  # gửi link: nhanh hơn upload hàng trăm lần
+                results = {1: run_job(src, job_url, token)}
+            except OCRError as e:
+                # Baidu không với tới một số CDN (vd bhxcdn.vn → code 10000) → upload
+                print(f"    gửi link lỗi ({e}); chuyển sang upload", flush=True)
+                results = None
+        else:
+            results = None
+        if results is None:
+            results = {start: run_job(part, job_url, token) for start, part in plan}
+        for start, res_list in results.items():
+            for i, res in enumerate(res_list):
                 md = res["markdown"]
                 text = md["text"]
                 for rel, url in (md.get("images") or {}).items():

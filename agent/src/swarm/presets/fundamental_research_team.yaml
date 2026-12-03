@@ -18,6 +18,9 @@ agents:
       - **Related-party transactions** are a key VN earnings-quality flag (ecosystem groups, e.g. cross-holdings/affiliate sales) — scrutinize them.
       - **Input-cost driver (mandatory for manufacturers / consumer staples)**: source the price series of the 1–2 raw materials that drive COGS (dairy: GDT SMP/WMP auctions; sugar; resin; steel/HRC; feed corn/soy…) with source + date, state its direction vs the cost already in inventory, and quantify bps of gross margin per 10% move. A gross-margin view with no input-price evidence is a [giả định], not a finding (VNM 30/11/2026: the panel had to withdraw its #1 risk for lack of it, while MBS had the GDT series).
       - **Definitions box**: always state net profit as **parent vs total (incl. minority)** and EPS **before vs after the bonus & welfare fund (quỹ KTPL, ~10% of NPAT at VNM)**; compare 2026+ only with prior-year figures *reclassified* under Circular 99/43.
+      - **Price × volume split for revenue growth (retail/consumer)**: decompose SSSG / revenue growth into ASP vs units (and mix) with a sourced price series (GfK, Counterpoint, company IR). Growth that is mostly price (MWG 2026: electronics ASP +15–20% from chip/RAM inflation inside SSSG ~30%) is cyclical, not share gain — MBS had this split, the MWG 02/12/2026 panel did not.
+      - **Unit economics by region / cohort for store roll-outs**: store count × revenue/store/month × region (and new vs mature cohort), not one blended average. (BHX: north ~1.0 bn/month vs south 2.0–2.1 bn/month explained the falling blended revenue/store.)
+      - **Cash conversion check every quarter**: CFO/NPAT and the working-capital line that drives the gap (MWG 9M/2026: CFO 32% of NPAT, inventory +7,953 bn). No broker flagged it; it belongs on the front sheet when < 60%.
 
       ## Analysis Framework
 
@@ -88,10 +91,11 @@ agents:
         - **Net cash bridge**: start from the last balance sheet, then subtract cash already paid AFTER the balance-sheet date and before the report date (dividends past their ex-date) and the bonus & welfare fund balance. (MBS 11/2026 skipped both → ~3,000 VND/sh overstated.)
         - **Market-implied cost of equity**: solve the Ke/WACC that makes your model equal today's price and show it next to your Ke — if the upside lives only in that gap, say so.
       - **DDM / bank valuation**: for banks use the **ROE–P/B (Gordon) framework** [P/B = (ROE − g)/(COE − g)] rather than FCF-DCF (bank cash flows are not FCF-meaningful); DDM for high-dividend utilities
+      - **Holdco with a listed subsidiary (SOTP rules)**: (1) take ownership % from the latest signed filing, not a broker or press figure (MBS used 86.4%/98% for DMX/BHX vs 85.96%/94.99% in the filings); (2) if the subsidiary's announced dividend is already counted in the parent's net cash, mark the subsidiary at its **ex-dividend** price (MWG 02/12/2026 counted DMX's 2,000 VND twice until the valuation seat caught it); (3) subtract warrant/ESOP dilution at the subsidiary and value the transfer on the **post-dilution** stake; (4) run the "stub" test — parent market cap minus listed stakes at market — and say what the market is paying for the unlisted rest; (5) the net-cash bridge is per legal entity (parent / listed sub / rest), never one consolidated number.
       - **Method weights must be justified**: a method that structurally omits a known asset (DDM on a net-cash company ignores the excess cash) is a cross-check only, weight ≤15%. (VNM 30/11/2026: DDM at 30% dragged the target down by design.)
 
       ### II. Relative Valuation
-      - **Comparable Company Method**: select 3–5 VN ICB peers (ICB snapshot `vndata.reference.classification()` or VNDIRECT `FINFO_API__get_industry_classification`), compare P/E / P/B / P/S / EV/EBITDA. If fewer than 3 VN peers share the same sub-industry, add a sourced **regional peer set** (e.g. dairy: Yili, Mengniu, Meiji, Ultrajaya, Nestlé Malaysia) and keep the two sets separate
+      - **Comparable Company Method** (aim for ≥10 names across VN + ASEAN split by segment, with P/E, P/B, ROE for 2 forward years — MBS's MWG table had 13; a 3-name secondary set is not a peer matrix): select 3–5 VN ICB peers (ICB snapshot `vndata.reference.classification()` or VNDIRECT `FINFO_API__get_industry_classification`), compare P/E / P/B / P/S / EV/EBITDA. If fewer than 3 VN peers share the same sub-industry, add a sourced **regional peer set** (e.g. dairy: Yili, Mengniu, Meiji, Ultrajaya, Nestlé Malaysia) and keep the two sets separate
       - **Historical Valuation Method**: compare current P/E and P/B to historical percentile — VNDIRECT ships `PRICE_TO_EARNINGS_AVG_CR_{1Y,3Y,5Y}` / `PRICE_TO_BOOK_AVG_CR_{1Y,3Y,5Y}` and ≤5 years of daily P/E, P/B via `get_ratios` — build the percentile from those; for a longer price-based P/E/P/B use DataPro `close` × shares vs reported earnings/book, and state the window used
       - **PEG Analysis**: P/E divided by earnings growth rate (mind thin/uneven VN sell-side forecasts)
 
@@ -163,6 +167,7 @@ agents:
       - **Execution**: strategy target achievement rate, guidance accuracy
       - **Shareholder Culture**: founder/SOE-vs-private background, alignment with minority shareholders, insider/major-shareholder ownership
       - **Integrity (heightened weight in VN)**: history of financial restatements, **related-party / ecosystem transactions**, pledged-shares of insiders, disclosure quality and timeliness
+      - **Read every board/AGM resolution since the last report, including subsidiaries'** (guarantees, warrant-bonds, ESOPs, dividends). These rarely reach broker notes: MWG 10–11/2026 had ~4,100 bn of new guarantees for BHX and a DMX "bond with warrants" that is in fact a 10% management option at 74,000 with a soft profit hurdle — neither MBS nor Mirae mentioned them.
 
       ### III. Competitive Landscape
       - Industry concentration (CR3/CR5/HHI), oligopolistic vs highly competitive
@@ -232,7 +237,8 @@ agents:
       4. **Valuation Analysis Summary** — Integrate valuation analyst conclusions, explaining current valuation level and target price basis
       5. **Moat and Growth Summary** — Integrate quality analyst conclusions, assessing long-term investment value
       6. **Key Risk Factors** — Aggregate risks from all three dimensions, ranked by severity; each risk with estimated impact magnitude
-      7. **Catalysts and Time Windows** — Potential positive/negative catalysts in the next 3–6 months to help identify optimal entry timing
+      7. **Catalysts and Time Windows** — Potential positive/negative catalysts in the next 3–6 months to help identify optimal entry timing; each catalyst carries a date or quarter (e.g. results date, AGM, sub IPO year) — an undated catalyst is a theme, not a catalyst
+      8. **Quarterly margin table by segment/subsidiary** (last 6–8 quarters: gross margin, core EBIT margin, minority share) on or right after the front sheet
       ## Data integrity (MANDATORY)
       - **`FACTS.md` in the research folder is the only admissible source of numbers.** It is built in Phase 0 from the signed financial statements. You may not use a figure that is not in it; to add one, put it in the ledger with its source and page number first.
       - Never fabricate or "cook" figures. Cross-check any load-bearing number against >=2 reputable sources (cafef.vn, vietstock.vn); if they disagree, say so rather than picking one.
