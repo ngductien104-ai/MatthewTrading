@@ -46,8 +46,9 @@ def _ichimoku(d):
     d["senkouB_plot"] = d["senkouB_raw"].shift(26)
 
 
-def build(ticker: str, outdir: pathlib.Path, start: str = "2018-01-01") -> dict:
-    end = date.today().isoformat()
+def build(ticker: str, outdir: pathlib.Path, start: str = "2018-01-01", end: str | None = None) -> dict:
+    # end: chốt dữ liệu ở phiên đã đóng (vd chạy trong giờ giao dịch mà muốn bỏ nến đang chạy)
+    end = end or date.today().isoformat()
     raw = price.ohlcv(ticker, start, end)
     (outdir / "data").mkdir(parents=True, exist_ok=True)
     raw.to_csv(outdir / "data" / f"{ticker}_daily_raw.csv")
@@ -126,9 +127,10 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("ticker")
     ap.add_argument("--outdir")
+    ap.add_argument("--end", help="ngày cuối YYYY-MM-DD (mặc định hôm nay)")
     a = ap.parse_args()
     t = a.ticker.upper()
     out = pathlib.Path(a.outdir or (AGENT.parent / f"_{t}_video")).resolve()
     out.mkdir(parents=True, exist_ok=True)
-    print(json.dumps(build(t, out), ensure_ascii=False, indent=1))
+    print(json.dumps(build(t, out, end=a.end), ensure_ascii=False, indent=1))
     print("->", out)

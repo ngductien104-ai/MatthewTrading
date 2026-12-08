@@ -22,6 +22,7 @@ import sys
 import edge_tts
 
 LEAD, GAP, TAIL, SUB_HOLD = 0.6, 0.35, 0.7, 0.15
+PAUSE = 4.0  # giây nghỉ sau mỗi câu Edge đọc xong (gọi liên tục ~100 câu bị chặn IP, 08/12/2026)
 
 
 def _dur(f: pathlib.Path) -> float:
@@ -48,18 +49,19 @@ async def _synth(sb, vdir):
                 row.append(ext)
                 continue
             f = vdir / _clip_name(i, j, ln["say"], voice, rate, pitch)
-            for k in range(12):
+            for k in range(30):
                 if f.exists() and f.stat().st_size > 2000:
                     break
                 try:
-                    await edge_tts.Communicate(ln["say"], voice, rate=rate, pitch=pitch).save(str(f))
+                    await asyncio.wait_for(edge_tts.Communicate(ln["say"], voice, rate=rate, pitch=pitch).save(str(f)), 60)  # treo không báo lỗi -> cắt sau 60 s
+                    await asyncio.sleep(PAUSE)  # nghỉ giữa các câu: Edge giới hạn tần suất theo IP (close 1006)
                 except Exception as e:  # dịch vụ chập chờn
                     print("retry", f.name, e)
                     try:
                         f.unlink(missing_ok=True)
                     except PermissionError:
                         pass
-                    await asyncio.sleep(min(3 * 2 ** k, 90))  # lùi dần: dịch vụ hay chặn theo đợt
+                    await asyncio.sleep(min(3 + 2 * k, 15))  # lỗi rơi ngẫu nhiên từng lần gọi: thử lại nhanh, trần 15 s
             if not (f.exists() and f.stat().st_size > 2000):
                 raise SystemExit(f"TTS thất bại: cảnh {i} câu {j}: {ln['say'][:60]}")
             row.append(f)
