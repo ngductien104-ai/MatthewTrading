@@ -322,7 +322,7 @@ run from a clone (`pip install -e .`).
 | `investment_committee` | Bull/bear debate → risk review → PM final call |
 | `global_equities_desk` | A-share + HK/US + crypto researcher → global strategist |
 | `crypto_trading_desk` | Funding/basis + liquidation + flow → risk manager |
-| `earnings_research_desk` | Fundamental + revision + options → earnings strategist |
+| `earnings_research_desk` | Vietnam: fundamentals + expectations → price reaction → earnings strategist |
 | `macro_rates_fx_desk` | Rates + FX + commodity → macro PM |
 | `quant_strategy_desk` | Screening + factor research → backtest → risk audit |
 | `technical_analysis_panel` | Classic TA + Ichimoku + harmonic + Elliott + SMC → consensus |

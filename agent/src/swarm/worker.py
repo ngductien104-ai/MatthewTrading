@@ -53,6 +53,9 @@ def _heartbeat_interval_s() -> float:
 _HEARTBEAT_INTERVAL_S = _heartbeat_interval_s()
 _MAX_TOKEN_ESTIMATE = 60_000
 
+# Shared standards every preset agent reads before its own role.
+_STANDARDS_PATH = Path(__file__).resolve().parent / "STANDARDS.md"
+
 
 def _emit(
     callback: Callable[[SwarmEvent], None] | None,
@@ -163,7 +166,7 @@ def build_worker_prompt(
     grounding_block: str = "",
     playbook_block: str = "",
 ) -> str:
-    """Build the worker's system prompt with role, upstream context, and skills.
+    """Build the worker's system prompt: shared standards, role, upstream, skills.
 
     Args:
         agent_spec: The agent's role specification.
@@ -196,6 +199,7 @@ def build_worker_prompt(
         )
 
     prompt_parts = [
+        _STANDARDS_PATH.read_text(encoding="utf-8").strip(),
         f"## Role\n\n{agent_spec.role}",
         agent_spec.system_prompt.replace("{upstream_context}", upstream_block),
     ]

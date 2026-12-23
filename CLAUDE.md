@@ -46,6 +46,15 @@ skill **`data-routing`** và `VN_DATA_SOURCE.md`. Kiểm nguồn trước một 
 
 ---
 
+## 📜 BẮT BUỘC: tuyên bố tiêu chuẩn cho mọi agent trong preset
+
+`agent/src/swarm/STANDARDS.md` là bộ tiêu chuẩn chung của mọi preset. Runtime Python tự chèn vào đầu
+prompt (`build_worker_prompt`). Khi chạy preset bằng **subagent**, dòng đầu prompt của từng subagent phải
+yêu cầu đọc hết file này (đường dẫn tuyệt đối) trước khi làm bất cứ việc gì, rồi mới tới vai trò trong YAML.
+Sửa tiêu chuẩn thì chỉ sửa file đó, không chép vào từng preset.
+
+---
+
 ## 🚦 BẮT BUỘC: Phase 0 trước mọi swarm phân tích doanh nghiệp
 
 **Không chạy bất kỳ preset phân tích/đánh giá doanh nghiệp nào (fundamental_research_team,

@@ -211,6 +211,18 @@ def test_worker_prompt_omits_grounding_section_when_block_empty() -> None:
     assert "## Ground Truth" not in prompt
 
 
+def test_every_preset_agent_reads_the_shared_standards_first() -> None:
+    """The standards must open the prompt of every agent in every preset."""
+    from src.swarm.presets import build_run_from_preset, list_presets
+
+    for preset in list_presets():
+        for agent in build_run_from_preset(preset["name"], {}).agents:
+            prompt = build_worker_prompt(agent, {}, "(no matching skills)")
+            assert prompt.startswith("You are vibetrading AI"), (preset["name"], agent.id)
+            assert prompt.count("## Vibetrading standards") == 1
+            assert prompt.index("## Vibetrading standards") < prompt.index("## Role")
+
+
 def test_worker_prompt_always_includes_data_citation_discipline() -> None:
     """Universal anti-fabrication rule: must appear regardless of whether
     grounding_block or upstream_summaries were provided.  Issue #106 reported

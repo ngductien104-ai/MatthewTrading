@@ -124,3 +124,6 @@ third-eyes.json
 
 # Atlas: tai lieu goc (BCTN, 10-K, 20-F) tai ve de doc
 _atlas_raw/
+
+# Gold alert: chat id va lich su tin hieu
+agent/data/gold_alert/

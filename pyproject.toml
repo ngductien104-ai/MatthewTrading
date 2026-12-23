@@ -83,6 +83,7 @@ include = ["src*", "backtest*", "cli*", "vndata*"]
     "skills/**/*.json",
     "providers/*.json",
     "swarm/presets/*.yaml",
+    "swarm/STANDARDS.md",
     "shadow_account/templates/*.j2",
     "shadow_account/templates/*.html",
     "shadow_account/templates/*.css",
