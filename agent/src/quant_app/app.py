@@ -19,7 +19,7 @@ from pathlib import Path
 
 import uvicorn
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from markdown_it import MarkdownIt
@@ -42,6 +42,16 @@ class RunRequest(BaseModel):
     agent: str | None = None
     values: dict[str, str] = {}
     note: str = ""
+    model: str
+    effort: str
+
+
+class AskRequest(BaseModel):
+    question: str
+    team: str | None = None
+    agents: list[tuple[str, str]] = []
+    values: dict[str, str] = {}
+    files: list[str] = []
     model: str
     effort: str
 
@@ -112,12 +122,35 @@ def create_app(engine: runner.Engine, token: str, owner: int) -> FastAPI:
     def start(body: RunRequest):
         return {"id": engine.create(**body.model_dump())["id"]}
 
+    @app.post("/api/ask", dependencies=guard)
+    def ask(body: AskRequest):
+        return {"id": engine.ask(**body.model_dump())["id"]}
+
+    @app.post("/api/files", dependencies=guard)
+    async def upload(request: Request, name: str):
+        fid, path = engine.upload_path(name)
+        size = 0
+        try:
+            with open(path, "wb") as out:
+                async for chunk in request.stream():
+                    size += len(chunk)
+                    if size > runner.MAX_FILE_BYTES:
+                        raise runner.BadRequest(f"File lớn hơn {runner.MAX_FILE_BYTES >> 20} MB")
+                    out.write(chunk)
+            if not size:
+                raise runner.BadRequest("File rỗng")
+        except BaseException:  # quá cỡ hoặc rớt mạng giữa chừng: không để lại mảnh file
+            shutil.rmtree(path.parent, ignore_errors=True)
+            raise
+        return {"id": fid, "name": path.name, "size": size}
+
     @app.get("/api/runs/{run_id}", dependencies=guard)
     def get_run(run_id: str):
         run = find(run_id)
         steps = [{k: s[k] for k in ("id", "role", "status", "log", "summary", "error", "started", "ended", "tokens", "deps")}
                  | {"report": engine.report_path(run, s).exists()} for s in run["steps"]]
         return summary(run) | {"steps": steps, "finals": finals(run), "values": run["values"], "note": run["note"],
+                               "question": run.get("question", ""), "files": run.get("files", []),
                                "quota": engine.quota}
 
     @app.get("/api/runs/{run_id}/report/{step_id}", dependencies=guard)

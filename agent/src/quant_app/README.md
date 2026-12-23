@@ -21,6 +21,10 @@ URL tunnel đổi mỗi lần khởi động; nút menu tự cập nhật, còn 
 
 ## Cách một phiên chạy
 
+- Tab **Hỏi**: câu hỏi tự do (`POST /api/ask`) cho một nhóm, hoặc cho 1–4 agent lẻ ở bất kỳ nhóm nào. Từ 2 agent trở lên có
+  thêm bước tổng hợp. Câu hỏi đứng đầu nhiệm vụ của mọi agent; ô nhập của preset còn trống thì lấy theo câu hỏi.
+- Tab **Nhóm agent**: điền đề bài theo từng ô của preset và xem prompt (`POST /api/runs`).
+- File đính kèm: tối đa 8 file, 25 MB một file, lưu trong thư mục của phiên. Agent đọc tại máy, không gửi sang OCR bên ngoài.
 - Mỗi bước là một tiến trình Claude riêng. Prompt hệ thống = `STANDARDS.md` + vai trò + `system_prompt` trong YAML
   + bảng đổi tên công cụ (`prompts.py`). Sửa preset hoặc STANDARDS là app nhận ngay, không cần khởi động lại.
 - Preset phân tích doanh nghiệp chạy Phase 0 trước; thiếu `FACTS.md` thì cổng đóng và phiên dừng.

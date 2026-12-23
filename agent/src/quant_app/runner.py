@@ -24,6 +24,11 @@ EFFORTS = ("low", "medium", "high", "xhigh", "max")
 PARALLEL = int(os.getenv("QUANT_PARALLEL", "2"))  # máy 8 GB RAM: 2 agent một lúc
 STEP_TIMEOUT_S = 90 * 60
 LOG_LINES = 40
+MAX_AGENTS = 4  # số agent lẻ tích chọn cho một câu hỏi
+MAX_FILES, MAX_FILE_BYTES = 8, 25 * 1024 * 1024
+FILE_TYPES = {".pdf", ".png", ".jpg", ".jpeg", ".webp", ".xlsx", ".xls", ".csv", ".docx", ".pptx", ".txt", ".md", ".json", ".html"}
+PREP_ROLES = {"facts": "Phase 0: bằng chứng gốc", "market": "Dựng gói dữ liệu phiên", "commodity": "Dựng gói dữ liệu hàng hoá"}
+FROM_QUESTION = "(theo câu hỏi của người dùng)"
 
 # Connector không liên quan tới phân tích, và các lệnh không được tự chạy.
 BLOCKED = ["Agent", "Bash(git commit:*)", "Bash(git push:*)", "PowerShell(git commit:*)", "PowerShell(git push:*)"] + [
@@ -75,10 +80,48 @@ def describe_tool(name: str, args: dict) -> str | None:
     return None
 
 
+def new_step(sid: str, kind: str, role: str, preset: str = "", agent: str = "", task: str = "",
+             deps: list | None = None, inputs: dict | None = None) -> dict:
+    return {"id": sid, "kind": kind, "preset": preset, "agent": agent, "role": role, "task": task, "deps": deps or [],
+            "inputs": inputs or {}, "status": "waiting", "log": [], "summary": "", "error": "",
+            "started": None, "ended": None, "tokens": 0}
+
+
+def clean_values(preset: str, values: dict, question: str) -> dict[str, str]:
+    """Kiểm ô nhập của một preset. Có câu hỏi tự do thì ô trống lấy theo câu hỏi."""
+    clean = {}
+    for f in catalog.describe(preset)["fields"]:
+        name, value = f["name"], str(values.get(f["name"]) or "").strip()[:4000]
+        if question and not value:
+            if f["strict"]:
+                value = f["default"]
+            elif name in catalog.LONG_FIELDS:
+                value = question
+            elif name == "view" or (f["required"] and not f["default"] and name != "pack"):
+                value = FROM_QUESTION
+            elif f["default"]:
+                value = f"{f['default']} (trừ khi câu hỏi nêu khác)"
+        if f["required"] and not value:
+            raise BadRequest(f"Thiếu: {f['label']}")
+        if value and f["strict"] and value not in {o["value"] for o in f["options"]}:
+            raise BadRequest(f"Giá trị không hợp lệ: {f['label']}")
+        clean[name] = value
+    if preset.startswith("third_eyes"):
+        pack = (REPO / clean["pack"]).resolve()
+        if not pack.is_relative_to(REPO) or not pack.is_file():
+            raise BadRequest("Không thấy file gói bằng chứng trong thư mục dự án")
+    return clean
+
+
 class Engine:
     def __init__(self, on_finish: Callable[[dict], None] = lambda run: None, data: Path = DATA) -> None:
         self.dir = data / "runs"
         self.dir.mkdir(parents=True, exist_ok=True)
+        self.uploads = data / "uploads"
+        self.uploads.mkdir(exist_ok=True)
+        for old in self.uploads.iterdir():  # file đã tải lên nhưng không gửi kèm câu hỏi nào
+            if time.time() - old.stat().st_mtime > 86400:
+                shutil.rmtree(old, ignore_errors=True)
         self.on_finish = on_finish
         self.lock = threading.RLock()
         self.slots = threading.Semaphore(PARALLEL)
@@ -94,61 +137,107 @@ class Engine:
 
     # ---------- tạo phiên ----------
 
-    def create(self, preset: str, agent: str | None, values: dict, note: str, model: str, effort: str) -> dict:
+    def create(self, preset: str, agent: str | None, values: dict, note: str, model: str, effort: str,
+               question: str = "", files: list[str] = ()) -> dict:
+        """Chạy cả một preset, hoặc một agent trong preset đó."""
         if preset not in catalog.preset_names():
             raise BadRequest("Không có nhóm agent này")
-        if model not in MODELS or effort not in EFFORTS:
-            raise BadRequest("Model hoặc mức suy nghĩ không hợp lệ")
         info, data = catalog.describe(preset), load_preset(preset)
         roles = {a["id"]: a["role"] for a in data["agents"]}
         if agent and agent not in roles:
             raise BadRequest("Không có agent này trong nhóm")
-        clean = {}
-        for f in info["fields"]:
-            value = str(values.get(f["name"]) or "").strip()[:4000]
-            if f["required"] and not value:
-                raise BadRequest(f"Thiếu: {f['label']}")
-            if value and f["strict"] and value not in {o["value"] for o in f["options"]}:
-                raise BadRequest(f"Giá trị không hợp lệ: {f['label']}")
-            clean[f["name"]] = value
-        if preset.startswith("third_eyes"):
-            pack = (REPO / clean["pack"]).resolve()
-            if not pack.is_relative_to(REPO) or not pack.is_file():
-                raise BadRequest("Không thấy file gói bằng chứng trong thư mục dự án")
-
-        def step(sid: str, kind: str, agent_id: str, role: str, task: str, deps: list, inputs: dict) -> dict:
-            return {"id": sid, "kind": kind, "agent": agent_id, "role": role, "task": task, "deps": deps,
-                    "inputs": inputs, "status": "waiting", "log": [], "summary": "", "error": "",
-                    "started": None, "ended": None, "tokens": 0}
-
-        steps = []
-        prep = {"facts": "Phase 0: bằng chứng gốc", "market": "Dựng gói dữ liệu phiên",
-                "commodity": "Dựng gói dữ liệu hàng hoá"}.get(info["prep"])
-        if prep:
-            steps.append(step("prep", info["prep"], "", prep, "", [], {}))
-        base = ["prep"] if prep else []
+        clean = clean_values(preset, values, question)
+        steps = [new_step("prep", info["prep"], PREP_ROLES[info["prep"]])] if info["prep"] else []
+        base = [s["id"] for s in steps]
         tasks = catalog.tasks_of(data)
         if agent:
             task = next(t for t in tasks if t.agent_id == agent)
-            steps.append(step(task.id, "agent", agent, roles[agent], task.prompt_template, base, {}))
+            steps.append(new_step(task.id, "agent", roles[agent], preset, agent, task.prompt_template, base))
         else:
             for t in tasks:
                 inputs = t.input_from or {roles[u.agent_id]: u.id for u in tasks if u.id in t.depends_on}
-                steps.append(step(t.id, "agent", t.agent_id, roles[t.agent_id], t.prompt_template,
-                                  base + t.depends_on, inputs))
-        subject = next((clean[k] for k in ("target", "company", "commodity", "question", "crisis", "portfolio", "goal",
-                                           "sector", "market") if clean.get(k)), "")
-        if preset == "commodity_research_team_VN":
-            subject = next(o["label"] for o in catalog.commodity_options() if o["value"] == subject)
-        run = {"id": f"{datetime.now():%Y%m%d-%H%M%S}-{secrets.token_hex(3)}", "preset": preset, "title": info["title"],
-               "agent": agent, "agent_role": roles.get(agent, ""), "subject": subject[:120], "values": clean,
-               "note": note.strip()[:4000], "model": model, "effort": effort, "status": "running", "created": now(),
-               "ended": None, "context": [], "steps": steps}
+                steps.append(new_step(t.id, "agent", roles[t.agent_id], preset, t.agent_id, t.prompt_template,
+                                      base + t.depends_on, inputs))
+        subject = question or next((clean[k] for k in ("target", "company", "commodity", "question", "crisis", "portfolio",
+                                                       "goal", "sector", "market") if clean.get(k)), "")
+        if preset == "commodity_research_team_VN" and not question:
+            subject = catalog.commodity_label(subject)
+        return self._launch(steps, model, effort, files, preset=preset, title=info["title"], agent=agent,
+                            agent_role=roles.get(agent, ""), subject=subject[:120], values=clean,
+                            note=note.strip()[:4000], question=question)
+
+    def ask(self, question: str, team: str | None, agents: list[tuple[str, str]], values: dict, files: list[str],
+            model: str, effort: str) -> dict:
+        """Một câu hỏi tự do cho một nhóm, hoặc cho vài agent lẻ rồi có bước tổng hợp."""
+        question, agents = question.strip()[:8000], list(dict.fromkeys(agents))
+        if not question:
+            raise BadRequest("Chưa có câu hỏi")
+        if bool(team) == bool(agents):
+            raise BadRequest("Chọn một nhóm, hoặc chọn các agent")
+        if len(agents) > MAX_AGENTS:
+            raise BadRequest(f"Chọn tối đa {MAX_AGENTS} agent một lần")
+        if len(agents) < 2:
+            preset, agent = agents[0] if agents else (team, None)
+            return self.create(preset, agent, values, "", model, effort, question, files)
+
+        preps, steps, clean = {}, [], {}
+        for i, (preset, agent) in enumerate(agents, 1):
+            if preset not in catalog.preset_names():
+                raise BadRequest("Không có nhóm agent này")
+            data = load_preset(preset)
+            role = next((a["role"] for a in data["agents"] if a["id"] == agent), None)
+            if not role:
+                raise BadRequest("Không có agent này trong nhóm")
+            strict = {f["name"] for f in catalog.describe(preset)["fields"] if f["strict"]}
+            for k, v in clean_values(preset, values, question).items():
+                if k in strict or not clean.get(k):
+                    clean[k] = v
+            kind = catalog.prep_kind(preset)
+            if kind:
+                preps[kind] = new_step(f"prep-{kind}", kind, PREP_ROLES[kind])
+            task = next(t for t in catalog.tasks_of(data) if t.agent_id == agent)
+            steps.append(new_step(f"a{i}-{agent}", "agent", role, preset, agent, task.prompt_template,
+                                  [f"prep-{kind}"] if kind else []))
+        merge = new_step("merge", "merge", "Tổng hợp câu trả lời", deps=[s["id"] for s in steps],
+                         inputs={f"{i}. {s['role']}": s["id"] for i, s in enumerate(steps, 1)})
+        title = ", ".join(s["role"] for s in steps)
+        return self._launch([*preps.values(), *steps, merge], model, effort, files, preset="", title=title, agent=None,
+                            agent_role="", subject=question[:120], values=clean, note="", question=question)
+
+    def _launch(self, steps: list[dict], model: str, effort: str, files: list[str], **info) -> dict:
+        if model not in MODELS or effort not in EFFORTS:
+            raise BadRequest("Model hoặc mức suy nghĩ không hợp lệ")
+        if len(files) > MAX_FILES:
+            raise BadRequest(f"Đính kèm tối đa {MAX_FILES} file")
+        sources = []
+        for fid in dict.fromkeys(files):
+            found = list((self.uploads / fid).glob("*")) if re.fullmatch(r"[0-9a-f]{16}", fid) else []
+            if not found:
+                raise BadRequest("Có file đính kèm đã hết hạn, hãy đính kèm lại")
+            sources.append(found[0])
+        run = {"id": f"{datetime.now():%Y%m%d-%H%M%S}-{secrets.token_hex(3)}", **info, "model": model, "effort": effort,
+               "status": "running", "created": now(), "ended": None, "context": [], "files": [], "steps": steps}
+        for i, src in enumerate(sources, 1):
+            dest = self.dir / run["id"] / "files" / f"{i}-{src.name}"
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(src, dest)
+            shutil.rmtree(src.parent, ignore_errors=True)
+            run["files"].append(dest.name)
         with self.lock:
             self.runs[run["id"]] = run
             self.save(run)
         threading.Thread(target=self._drive, args=(run,), daemon=True).start()
         return run
+
+    def upload_path(self, name: str) -> tuple[str, Path]:
+        """Chỗ ghi một file tải lên. Tên file do người dùng đặt nên phải làm sạch."""
+        name = re.sub(r"[^\w.() -]", "_", name.replace("\\", "/").split("/")[-1]).strip(". ")
+        stem, ext = os.path.splitext(name)
+        if ext.lower() not in FILE_TYPES:
+            raise BadRequest("Chỉ nhận PDF, ảnh, Excel, CSV, Word, PowerPoint, TXT, Markdown, JSON, HTML")
+        fid = secrets.token_hex(8)
+        (self.uploads / fid).mkdir()
+        return fid, self.uploads / fid / f"{stem[:80]}{ext.lower()}"
 
     def resume(self, run_id: str) -> dict:
         with self.lock:
@@ -242,7 +331,7 @@ class Engine:
             self.save(run)
             self.step_dir(run, step).mkdir(parents=True, exist_ok=True)
             try:
-                error = {"agent": self._agent, "facts": self._facts, "market": self._market,
+                error = {"agent": self._agent, "merge": self._agent, "facts": self._facts, "market": self._market,
                          "commodity": self._commodity}[step["kind"]](run, step)
             except Exception as exc:  # một bước hỏng không được làm treo cả phiên
                 error = f"{type(exc).__name__}: {exc}"
@@ -259,38 +348,53 @@ class Engine:
 
     # ---------- các loại bước ----------
 
-    def _values(self, run: dict) -> dict[str, str]:
-        values = dict(run["values"])
-        if run["preset"] == "commodity_research_team_VN":
-            values["commodity"] = run["subject"]
-        return values | run.get("auto", {})
+    def _values(self, run: dict, preset: str) -> dict[str, str]:
+        names = {v["name"] for v in load_preset(preset).get("variables", [])}
+        values = {k: v for k, v in (run["values"] | run.get("auto", {})).items() if k in names}
+        if "commodity" in values:
+            values["commodity"] = catalog.commodity_label(values["commodity"])
+        return values
+
+    def _context(self, run: dict) -> list[str]:
+        files = run.get("files") or []
+        if not files:
+            return run["context"]
+        folder = (self.dir / run["id"] / "files").as_posix()
+        return [prompts.FILES, *(f"File đính kèm: `{folder}/{name}`" for name in files), *run["context"]]
 
     def _agent(self, run: dict, step: dict) -> str | None:
         by_id = {s["id"]: s for s in run["steps"]}
         upstream = [(key, self.report_path(run, by_id[sid])) for key, sid in step["inputs"].items()]
-        values = self._values(run)
-        return self._claude(
-            run, step, prompts.system_prompt(run["preset"], step["agent"], values),
-            prompts.task_prompt(step["task"], values, run["note"], upstream, run["context"],
-                                self.report_path(run, step), bool(run["agent"])))
+        preset = step.get("preset") or run["preset"]
+        if step["kind"] == "merge":
+            system, task, values = prompts.merge_system_prompt(), prompts.MERGE_TASK, {}
+        else:
+            values = self._values(run, preset)
+            system, task = prompts.system_prompt(preset, step["agent"], values), step["task"]
+        solo = step["kind"] == "agent" and (bool(run["agent"]) or not run["preset"])
+        return self._claude(run, step, system, prompts.task_prompt(
+            task, values, run["note"], upstream, self._context(run), self.report_path(run, step), solo,
+            run.get("question", "")))
 
     def _facts(self, run: dict, step: dict) -> str | None:
-        request = "\n".join([run["title"], *(f"{k}: {v}" for k, v in run["values"].items() if v), run["note"]]).strip()
-        always = catalog.FACTS_PRESETS[run["preset"]]
+        request = "\n".join([run["title"], *(f"{k}: {v}" for k, v in run["values"].items() if v), run["note"],
+                             run.get("question", "")]).strip()
+        # Câu hỏi tự do có thể không nhắm vào doanh nghiệp nào, kể cả khi hỏi nhóm phân tích doanh nghiệp.
+        always = not run.get("question") and catalog.FACTS_PRESETS[run["preset"]]
         report = self.report_path(run, step)
         error = self._claude(run, step, prompts.facts_system_prompt(), prompts.task_prompt(
-            prompts.facts_task(request, always), {}, "", [], [], report, False))
+            prompts.facts_task(request, always), {}, "", [], self._context(run), report, False))
         if error:
             return error
         found = re.findall(r"^\W*FACTS:\s*(.+?)[\s`*]*$", report.read_text("utf-8"), re.M)
         verdict = found[-1].strip("`* ") if found else ""
         if verdict.startswith("KHONG_AP_DUNG") and not always:
-            run["context"] = ["Phase 0: yêu cầu không nhắm vào doanh nghiệp cụ thể."]
+            run["context"].append("Phase 0: yêu cầu không nhắm vào doanh nghiệp cụ thể.")
             return None
         path = (REPO / verdict).resolve() if verdict and not verdict.startswith("THIEU") else None
         if path and path.is_relative_to(REPO) and path.is_file() and path.stat().st_size:
-            run["context"] = [f"Sổ bằng chứng gốc: `{path.relative_to(REPO).as_posix()}`. Đọc hết trước khi viết. "
-                              "Số của doanh nghiệp chỉ lấy từ sổ này; giá thị trường lấy từ DataPro."]
+            run["context"].append(f"Sổ bằng chứng gốc: `{path.relative_to(REPO).as_posix()}`. Đọc hết trước khi viết. "
+                                  "Số của doanh nghiệp chỉ lấy từ sổ này; giá thị trường lấy từ DataPro.")
             return None
         return "Cổng chặn Phase 0: " + (verdict.removeprefix("THIEU").strip(" :-") or "chưa có FACTS.md")
 
@@ -303,8 +407,8 @@ class Engine:
             return error
         if self._command(run, step, [python, "agent/scripts/signal_tracker.py", "--outdir", pack]):
             self._note(run, step, "Sổ tín hiệu lỗi: thẻ tín hiệu sẽ trống")
-        run["auto"] = {"pack": pack}
-        run["context"] = [f"Gói dữ liệu `{pack}` đã dựng xong, không chạy lại market_datapack.py."]
+        run.setdefault("auto", {}).update(pack=pack)
+        run["context"].append(f"Gói dữ liệu `{pack}` đã dựng xong, không chạy lại market_datapack.py.")
         return None
 
     def _commodity(self, run: dict, step: dict) -> str | None:
@@ -316,8 +420,8 @@ class Engine:
             return error
         proxies = json.loads((out / "datapack.json").read_text("utf-8")).get("vn_proxies") or []
         rel = out.relative_to(REPO).as_posix()
-        run["auto"] = {"datapack_path": rel, "vn_proxies": ", ".join(proxies) or "không có mã đại diện"}
-        run["context"] = [f"Gói dữ liệu `{rel}` (datapack.md, datapack.json) đã dựng xong."]
+        run.setdefault("auto", {}).update(datapack_path=rel, vn_proxies=", ".join(proxies) or "không có mã đại diện")
+        run["context"].append(f"Gói dữ liệu `{rel}` (datapack.md, datapack.json) đã dựng xong.")
         return None
 
     # ---------- tiến trình con ----------

@@ -36,10 +36,10 @@ const svg = (tag, props) => {
   return el;
 };
 
-async function api(path, body) {
+async function api(path, body, raw) {
   let res;
   try {
-    res = await fetch('api/' + path, {method: body ? 'POST' : 'GET', body: body && JSON.stringify(body),
+    res = await fetch('api/' + path, {method: body ? 'POST' : 'GET', body: raw ? body : body && JSON.stringify(body),
       headers: {Authorization: 'tma ' + (tg?.initData || ''), 'Content-Type': 'application/json'}});
   } catch { throw new Error('Không nối được máy của anh. Kiểm tra cửa sổ QuantTrading còn mở không.'); }
   const json = await res.json().catch(() => ({}));
@@ -50,7 +50,7 @@ async function api(path, body) {
 /* ---------- điều hướng ---------- */
 function show(page) {
   clearTimeout(timer);
-  const root = page.name === 'teams' || page.name === 'runs';
+  const root = ['home', 'teams', 'runs'].includes(page.name);
   tabs.hidden = !root;
   for (const b of tabs.children) b.toggleAttribute('aria-current', false), b.dataset.tab === page.name && b.setAttribute('aria-current', 'page');
   if (root) tg?.BackButton?.hide(); else tg?.BackButton?.show();
@@ -62,7 +62,8 @@ function open(page) {
   stack.push(page); show(page); scrollTo(0, 0);
 }
 function back() {
-  if (stack.length < 2) stack = [{name: 'teams'}]; else stack.pop();
+  if (sheetEl) { sheetEl.close(); return; }
+  if (stack.length < 2) stack = [{name: 'home'}]; else stack.pop();
   const page = stack.at(-1);
   show(page); scrollTo(0, page.y || 0);
 }
@@ -90,6 +91,198 @@ function quotaBars() {
   }));
 }
 
+/* ---------- bảng trượt từ dưới lên ---------- */
+let sheetEl = null;
+function sheet(title, body, foot) {
+  const el = h(foot ? 'dialog.sheet.tall' : 'dialog.sheet', {'aria-label': title, tabindex: -1, onclick: e => { if (e.target === el) el.close(); }},
+    h('header', null, h('h2', null, title), h('button.close', {'aria-label': 'Đóng', onclick: () => el.close()}, pic(ART.icon('cross')))), body, foot);
+  el.addEventListener('close', () => { el.remove(); sheetEl = null; if (tabs.hidden) return; tg?.BackButton?.hide(); });
+  document.body.append(el);
+  sheetEl = el; el.showModal(); el.focus({preventScroll: true}); tg?.BackButton?.show();
+  return el;
+}
+
+/* ---------- trang chủ: ô hỏi ---------- */
+const MAX_AGENTS = 4, MAX_FILES = 8, MAX_MB = 25;
+const ACCEPT = '.pdf,.png,.jpg,.jpeg,.webp,.xlsx,.xls,.csv,.docx,.pptx,.txt,.md,.json,.html';
+const draft = {text: '', files: [], team: null, agents: [], values: {}, model: 'sonnet', effort: 'medium', topic: 'Cổ phiếu'};
+const preset = name => data.presets.find(p => p.name === name);
+const roleOf = ([p, a]) => preset(p).agents.find(x => x.id === a).role;
+function loadDraft() {
+  draft.model = memory.get('model', 'sonnet'); draft.effort = memory.get('effort', 'medium');
+  try {
+    const old = JSON.parse(memory.get('pick', '{}'));
+    if (preset(old.team)) draft.team = old.team;
+    else draft.agents = (old.agents || []).filter(([p, a]) => preset(p)?.agents.some(x => x.id === a)).slice(0, MAX_AGENTS);
+  } catch { /* lựa chọn cũ hỏng: bắt đầu trống */ }
+}
+function pick(team, agents) {
+  draft.team = team; draft.agents = agents;
+  memory.set('pick', JSON.stringify({team, agents}));
+}
+const picked = () => draft.team ? preset(draft.team).title : draft.agents.length > 1 ? draft.agents.length + ' agent' : draft.agents.length ? roleOf(draft.agents[0]) : 'Chọn agent';
+const used = () => draft.team ? [preset(draft.team)] : [...new Set(draft.agents.map(a => a[0]))].map(preset);
+function cost() {
+  if (!draft.team && !draft.agents.length) return 'Chọn một nhóm, hoặc tích tối đa 4 agent.';
+  const facts = used().some(p => p.prep === 'facts');
+  const turns = (draft.team ? preset(draft.team).steps : draft.agents.length + (draft.agents.length > 1 ? 1 : 0)) + (facts ? 1 : 0);
+  return `${turns} lượt Claude.` + (facts ? ' Đọc BCTC gốc trước nếu hỏi về doanh nghiệp.' : '') + (draft.agents.length > 1 ? ' Có bước tổng hợp cuối.' : '');
+}
+
+const TOPICS = {
+  'Cổ phiếu': ['chart', [
+    ['HPG: vùng mua, điểm dừng lỗ và mục tiêu trên khung ngày và tuần', 'technical_analysis_panel'],
+    ['Có nên mua MWG ở giá hiện tại không?', 'investment_committee'],
+    ['Phân tích cơ bản FPT và định giá hợp lý cho 12 tháng tới', 'fundamental_research_team'],
+    ['Tuần tới có sự kiện doanh nghiệp nào đáng chú ý?', 'event_driven_task_force']]],
+  'Thị trường': ['candles', [
+    ['Tổng kết phiên gần nhất: dòng tiền, ngành dẫn dắt, khối ngoại', 'vn_market_daily_brief', () => ({session: new Date().getHours() >= 15 ? 'close' : 'morning'})],
+    ['Ngành nào đang hút tiền và ngành nào nên tránh?', 'sector_rotation_team'],
+    ['Tâm lý nhà đầu tư đang hưng phấn hay sợ hãi?', 'sentiment_intelligence_team']]],
+  'Vĩ mô': ['globe', [
+    ['Kịch bản VN-Index trong 3 tháng tới và tỷ trọng cổ phiếu phù hợp', 'macro_strategy_forum'],
+    ['Lãi suất và USD/VND sẽ đi về đâu trong quý tới?', 'macro_rates_fx_desk'],
+    ['Căng thẳng địa chính trị nào tác động mạnh nhất tới Việt Nam lúc này?', 'geopolitical_war_room']]],
+  'Danh mục': ['pie', [
+    ['Soát xét danh mục theo file sao kê đính kèm', 'portfolio_review_board'],
+    ['Phân bổ ETF trong nước cho khẩu vị cân bằng', 'etf_allocation_desk'],
+    ['Rủi ro sụt giảm lớn nhất của danh mục trong file đính kèm là gì?', 'risk_committee']]],
+  'Hàng hoá': ['barrel', [
+    ['Vàng thế giới 3 tháng tới: cung cầu và vùng giá', 'commodity_research_team_VN', () => ({commodity: 'gold'})],
+    ['Dầu thô ảnh hưởng thế nào tới cổ phiếu dầu khí Việt Nam?', 'commodity_research_team_VN', () => ({commodity: 'oil_crude'})],
+    ['Bitcoin đang ở đâu trong chu kỳ?', 'crypto_research_lab']]]};
+
+function pickAgents(done) {
+  let find = '', cat = 'Tất cả';
+  const opened = new Set(used().filter(() => draft.agents.length).map(p => p.name));
+  const list = h('div.options'), count = h('p.small.soft', {'aria-live': 'polite'});
+  const has = (p, a) => draft.agents.some(x => x[0] === p && x[1] === a);
+  const box = on => pic(on ? ART.icon('check') : '', on ? 'tick.on' : 'tick');
+  const say = text => { count.textContent = text || (draft.team || draft.agents.length ? `Đang chọn: ${picked()}. ${cost()}` : cost()); };
+  const fill = () => {
+    const q = plain(find.trim()), rows = [];
+    for (const p of data.presets) {
+      if (!q && cat !== 'Tất cả' && p.group !== cat) continue;
+      const hits = q ? p.agents.filter(a => plain(a.role).includes(q)) : [];
+      if (q && !hits.length && !plain(p.title + p.blurb + p.name).includes(q)) continue;
+      const wide = opened.has(p.name) || hits.length > 0, on = draft.team === p.name;
+      rows.push(h('div.option', null,
+        h('button.group', {role: 'checkbox', 'aria-checked': String(on), 'data-k': p.name, onclick: () => { pick(on ? null : p.name, []); redo(p.name); }},
+          box(on), pic(ART.preset(p.name), 'tile.mini'), h('span', null, h('b', null, p.title), h('small', null, `Cả nhóm, ${p.agents.length} agent`))),
+        h('button.more', {'aria-expanded': String(wide), 'aria-label': `Từng agent của ${p.title}`, 'data-k': p.name + '+', onclick: () => { opened.has(p.name) ? opened.delete(p.name) : opened.add(p.name); redo(p.name + '+'); }}, pic(ART.icon('down'))),
+        wide && h('div.members', null, (hits.length ? hits : p.agents).map(a => {
+          const sel = has(p.name, a.id);
+          return h('button', {role: 'checkbox', 'aria-checked': String(sel), 'data-k': p.name + '/' + a.id, onclick: () => {
+            if (!sel && draft.agents.length >= MAX_AGENTS) { say(`Tối đa ${MAX_AGENTS} agent một lần. Bỏ bớt một agent, hoặc chọn cả nhóm.`); return; }
+            pick(null, sel ? draft.agents.filter(x => !(x[0] === p.name && x[1] === a.id)) : [...draft.agents, [p.name, a.id]]); redo(p.name + '/' + a.id);
+          }}, box(sel), pic(ART.role(a.role)), h('span', null, a.role));
+        }))));
+    }
+    list.replaceChildren(...(rows.length ? rows : [h('p.empty', null, 'Không có nhóm hay agent nào khớp.')]));
+    say();
+  };
+  const redo = key => { const y = list.scrollTop; fill(); list.scrollTop = y; list.querySelector(`[data-k="${key}"]`)?.focus({preventScroll: true}); };
+  const chips = h('div.chips', null, ['Tất cả', ...data.groups].map(g => h('button', {'aria-pressed': String(g === cat), onclick: e => {
+    cat = g; for (const b of chips.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); fill(); list.scrollTop = 0;
+  }}, g)));
+  const el = sheet('Chọn agent', h('div.findbox', null, h('input', {type: 'search', placeholder: 'Tìm nhóm hoặc agent', 'aria-label': 'Tìm nhóm hoặc agent', oninput: e => { find = e.target.value; fill(); }}), chips, list),
+    h('footer', null, count, h('button.go', {onclick: () => el.close()}, 'Xong')));
+  el.addEventListener('close', done);
+  fill();
+  list.querySelector('[aria-checked=true]')?.scrollIntoView({block: 'center'});
+}
+function pickOne(title, options, key, done) {
+  const el = sheet(title, h('div.options', {role: 'radiogroup', 'aria-label': title}, options.map(([id, name, hint], i) =>
+    h('button.choice', {role: 'radio', 'aria-checked': String(draft[key] === id), onclick: () => { draft[key] = id; memory.set(key, id); el.close(); }},
+      key === 'effort' ? bars(i) : pic(ART.icon({opus: 'crown', sonnet: 'spark', haiku: 'bolt'}[id]), 'tile.mini'),
+      h('span', null, h('b', null, name), h('small', null, hint)), draft[key] === id && pic(ART.icon('check'), 'tick.on')))));
+  el.addEventListener('close', done);
+}
+const bars = k => h('span.bars', {'aria-hidden': 'true'}, EFFORTS.map((_, i) => h('i', {class: i <= k ? 'on' : null})));
+const mb = n => n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1).replace('.', ',') + ' MB';
+
+function home(page) {
+  const name = tg?.initDataUnsafe?.user?.first_name, hour = new Date().getHours();
+  const left = quota.five_hour?.used != null && `quota 5 giờ còn ${Math.max(0, 100 - Math.round(quota.five_hour.used * 100))}%`;
+  const day = new Date().toLocaleDateString('vi-VN', {weekday: 'long', day: 'numeric', month: 'numeric'});
+  const error = h('p.error', {role: 'alert', hidden: true});
+  const warn = text => { error.textContent = text || ''; error.hidden = !text; };
+  const grow = () => { text.style.height = 'auto'; text.style.height = Math.min(text.scrollHeight, innerHeight * .38) + 'px'; };
+  const text = h('textarea', {id: 'ask', rows: 2, maxlength: 8000, placeholder: 'Hỏi về một mã, thị trường, vĩ mô hoặc danh mục của anh…', 'aria-label': 'Câu hỏi',
+    oninput: () => { draft.text = text.value; warn(); grow(); }});
+  text.value = draft.text;
+
+  const files = h('div.files'), input = h('input', {type: 'file', multiple: true, accept: ACCEPT, hidden: true, onchange: () => { add([...input.files]); input.value = ''; }});
+  const drawFiles = () => {
+    files.replaceChildren(...draft.files.map(f => h('span.file', {class: 'file' + (f.id ? '' : ' busy')}, pic(ART.icon(f.id ? 'doc' : 'clock')), h('span', null, f.name), h('small', null, f.id ? mb(f.size) : 'đang tải'),
+      h('button', {'aria-label': 'Bỏ ' + f.name, onclick: () => { draft.files = draft.files.filter(x => x !== f); page.drawFiles(); }}, pic(ART.icon('cross'))))));
+    send.disabled = draft.files.some(f => !f.id);
+  };
+  page.drawFiles = drawFiles;
+  const add = async list => {
+    warn();
+    for (const f of list) {
+      if (draft.files.length >= MAX_FILES) { warn(`Tối đa ${MAX_FILES} file cho một câu hỏi.`); break; }
+      if (f.size > MAX_MB * 1048576) { warn(`${f.name} lớn hơn ${MAX_MB} MB.`); continue; }
+      const item = {name: f.name, size: f.size};
+      draft.files.push(item); drawFiles();
+      try { item.id = (await api('files?name=' + encodeURIComponent(f.name), f, true)).id; }
+      catch (e) { draft.files = draft.files.filter(x => x !== item); warn(`${f.name}: ${e.message}`); }
+      page.drawFiles();
+    }
+  };
+
+  const who = h('button.pill.who', {'aria-haspopup': 'dialog', onclick: () => { warn(); pickAgents(draw); }});
+  const model = h('button.pill', {'aria-haspopup': 'dialog', onclick: () => pickOne('Model Claude', MODELS, 'model', draw)});
+  const think = h('button.pill.think', {'aria-haspopup': 'dialog', onclick: () => pickOne('Mức suy nghĩ', EFFORTS, 'effort', draw)});
+  const extra = h('div.extra'), under = h('p.small.soft.cost');
+  const draw = () => {
+    who.replaceChildren(pic(draft.team ? ART.preset(draft.team) : ART.icon(draft.agents.length === 1 ? 'user' : 'team')), h('span', null, picked()), pic(ART.icon('down')));
+    who.classList.toggle('none', !draft.team && !draft.agents.length);
+    const k = EFFORTS.findIndex(e => e[0] === draft.effort);
+    model.replaceChildren(h('span', null, MODELS.find(m => m[0] === draft.model)[1]), pic(ART.icon('down')));
+    model.setAttribute('aria-label', 'Model Claude: ' + model.textContent);
+    think.replaceChildren(bars(k), h('span', null, 'Think: ' + (draft.effort === 'xhigh' ? 'Extra' : EFFORTS[k][1])), pic(ART.icon('down')));
+    think.setAttribute('aria-label', 'Mức suy nghĩ: ' + EFFORTS[k][1]);
+    under.textContent = cost();
+    // Vài nhóm có ô phải chọn đúng giá trị (phiên, hàng hoá, phép gieo): không suy ra được từ câu hỏi.
+    const fields = used().flatMap(p => p.fields).filter(f => f.strict || f.name === 'pack');
+    extra.replaceChildren(...fields.map(f => {
+      if (!f.strict) return h('label', null, f.label, h('input', {placeholder: f.hint, value: draft.values.pack || '', oninput: e => { draft.values.pack = e.target.value; }}));
+      const sel = h('select', {onchange: e => { draft.values[f.name] = e.target.value; }}, f.options.map(o => h('option', {value: o.value}, o.label)));
+      sel.value = draft.values[f.name] ??= f.default;
+      return h('label', null, f.label, sel);
+    }));
+  };
+
+  const send = h('button.send', {'aria-label': 'Gửi câu hỏi', onclick: async () => {
+    if (!draft.text.trim()) { warn('Anh nhập câu hỏi trước nhé.'); text.focus(); return; }
+    if (!draft.team && !draft.agents.length) { pickAgents(draw); return; }
+    send.disabled = true; warn();
+    try {
+      const {id} = await api('ask', {question: draft.text, team: draft.team, agents: draft.agents, values: draft.values, files: draft.files.map(f => f.id), model: draft.model, effort: draft.effort});
+      draft.text = ''; draft.files = [];
+      if (!alive(page)) return;
+      stack = [{name: 'runs'}]; open({name: 'run', id});
+    } catch (e) { warn(e.message); send.disabled = false; }
+  }}, pic(ART.icon('send')));
+
+  const ideas = h('div.ideas');
+  const fillIdeas = () => ideas.replaceChildren(...TOPICS[draft.topic][1].filter(([, team]) => preset(team)).map(([q, team, values]) => h('button', {onclick: () => {
+    pick(team, []); Object.assign(draft.values, values?.()); draft.text = text.value = q; warn(); draw(); grow(); text.focus(); scrollTo({top: 0, behavior: 'smooth'});
+  }}, pic(ART.icon('arrow')), h('span', null, q, h('small', null, preset(team).title)))));
+  const topics = h('div.topics', null, Object.entries(TOPICS).map(([t, [icon]]) => h('button', {'aria-pressed': String(t === draft.topic), onclick: e => {
+    draft.topic = t; for (const b of topics.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); fillIdeas();
+  }}, pic(ART.icon(icon)), t)));
+
+  paint(h('div.top.home', null, h('p.day', null, [day[0].toUpperCase() + day.slice(1), left].filter(Boolean).join(' • ')),
+      h('h1', null, h('span', null, `Chào buổi ${hour < 11 ? 'sáng' : hour < 13 ? 'trưa' : hour < 18 ? 'chiều' : 'tối'},`), ' ', h('em', null, name || 'anh')), pic(ART.hero, 'heroBox')),
+    h('div.composer', null, h('div.card', null, text, files, extra, input,
+      h('div.tools', null, h('button.clip', {'aria-label': 'Đính kèm file', onclick: () => input.click()}, pic(ART.icon('attach'))), who, model, think, send)), error, under),
+    topics, ideas);
+  draw(); drawFiles(); fillIdeas(); grow();
+}
+
 /* ---------- danh sách nhóm ---------- */
 const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
 function teams() {
@@ -109,7 +302,7 @@ function teams() {
     group = g; for (const b of chips.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); fill();
   }}, g)));
   const agents = data.presets.reduce((n, p) => n + p.agents.length, 0);
-  paint(h('div.top.home', null, h('h1', null, 'QuantTrading'), h('p', null, `${data.presets.length} nhóm, ${agents} agent. Chạy cả nhóm hoặc chọn một người.`), quotaBars(), pic(ART.hero, 'heroBox')),
+  paint(h('div.top', null, h('h1', null, 'Nhóm agent'), h('p', null, `${data.presets.length} nhóm, ${agents} agent. Chọn để điền đề bài chi tiết và xem prompt.`)),
     h('div.find', null, h('input', {id: 'find', type: 'search', placeholder: 'Tìm nhóm hoặc agent', 'aria-label': 'Tìm nhóm hoặc agent', value: query,
       oninput: e => { query = e.target.value; fill(); }}), chips), list);
   fill();
@@ -222,7 +415,7 @@ async function runs(page) {
       res.runs.length ? res.runs.map(r => h('button.row', {onclick: () => open({name: 'run', id: r.id})}, pic(ART.icon(MARK[r.status]), 'mark.' + r.status),
         h('h2', null, r.subject || r.title), h('span.state.' + r.status, null, r.status === 'running' ? `${r.done}/${r.total}` : STATE[r.status]),
         h('p.small.soft', null, `${r.title}${r.agent_role ? ', ' + r.agent_role : ''}. ${tier(r)}. ${stamp(r.created)}`)))
-        : h('div.empty', null, pic(ART.scene('empty'), 'sceneBox'), 'Chưa có phiên nào. Chọn một nhóm agent để bắt đầu.'));
+        : h('div.empty', null, pic(ART.scene('empty'), 'sceneBox'), 'Chưa có phiên nào. Đặt câu hỏi ở tab Hỏi để bắt đầu.'));
     if (res.runs.some(r => r.status === 'running')) later(page, runs);
   } catch (e) { fail(page, e); }
 }
@@ -246,7 +439,9 @@ async function run(page) {
     };
     if (!page.live?.isConnected) {
       page.live = h('div'); page.scene = h('div'); page.shown = '';
-      paint(backLink(), h('div.top', null, h('h1', null, r.subject || r.title), h('p', null, `${r.title}${r.agent_role ? ', ' + r.agent_role : ''}. ${tier(r)}.`)), page.scene, page.live);
+      paint(backLink(), h('div.top', null, h(r.question ? 'h1.ask' : 'h1', null, r.subject || r.title), h('p', null, `${r.title}${r.agent_role ? ', ' + r.agent_role : ''}. ${tier(r)}.`),
+        r.question.length > r.subject.length && h('details', null, h('summary', null, 'Xem cả câu hỏi'), h('p.pre', null, r.question)),
+        r.files.length > 0 && h('div.files', null, r.files.map(f => h('span.file', null, pic(ART.icon('doc')), h('span', null, f.replace(/^\d+-/, '')))))), page.scene, page.live);
     }
     if (page.shown !== r.status) { page.shown = r.status; page.scene.replaceChildren(pic(ART.scene(r.status), 'sceneBox')); }
     page.live.replaceChildren(
@@ -274,20 +469,21 @@ async function report(page) {
 }
 
 const MARK = {running: 'pulse', queued: 'clock', waiting: 'clock', done: 'check', failed: 'cross', stopped: 'pause'};
-const PAGES = {teams, setup, prompt, runs, run, report};
+const PAGES = {home, teams, setup, prompt, runs, run, report};
 const theme = () => {
   document.documentElement.dataset.theme = tg?.initData ? tg.colorScheme : matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light';
   try { const s = getComputedStyle(document.documentElement); tg?.setHeaderColor(s.getPropertyValue('--main').trim()); tg?.setBackgroundColor(s.getPropertyValue('--bg').trim()); } catch { /* Telegram bản cũ */ }
 };
 (async () => {
   tg?.ready(); tg?.expand(); theme(); tg?.onEvent('themeChanged', theme); tg?.BackButton?.onClick(back);
-  tabs.children[0].prepend(pic(ART.icon('team'))); tabs.children[1].prepend(pic(ART.icon('pulse')));
+  ['spark', 'team', 'pulse'].forEach((n, i) => tabs.children[i].prepend(pic(ART.icon(n))));
   for (const b of tabs.children) b.onclick = () => { stack = []; open({name: b.dataset.tab}); };
   try {
     data = await api('catalog');
     quota = (await api('runs')).quota;
   } catch (e) { paint(h('p.empty', null, e.message)); return; }
-  open({name: 'teams'});
+  loadDraft();
+  open({name: 'home'});
   const id = new URLSearchParams(location.search).get('run');
   if (id) { stack = [{name: 'runs'}]; open({name: 'run', id}); }
 })();

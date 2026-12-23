@@ -175,6 +175,10 @@ def commodity_options() -> list[dict]:
     return [{"value": k, "label": v} for k, v in names.items()]
 
 
+def commodity_label(value: str) -> str:
+    return next((o["label"] for o in commodity_options() if o["value"] == value), value)
+
+
 def describe(preset: str) -> dict:
     data = load_preset(preset)
     group, (title, blurb) = "Khác", (data.get("title") or preset, data.get("description", ""))

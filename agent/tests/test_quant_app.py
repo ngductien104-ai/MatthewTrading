@@ -69,7 +69,7 @@ def test_every_api_route_requires_owner(engine):
     app = create_app(engine, TOKEN, OWNER)
     client = TestClient(app)
     routes = [r for r in app.routes if getattr(r, "path", "").startswith("/api")]
-    assert len(routes) == 8
+    assert len(routes) == 10
     for r in routes:
         url = r.path.format(preset="p", agent="a", run_id="r", step_id="s")
         for method in r.methods:
@@ -198,3 +198,74 @@ def test_child_env_hides_secrets(monkeypatch):
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "x")
     env = runner.child_env()
     assert "QUANT_TELEGRAM_TOKEN" not in env and "CLAUDE_CODE_SESSION_ID" not in env
+
+
+def ask(eng, question="HPG có nên mua không?", team=None, agents=(), values=None, files=()):
+    return eng.ask(question, team, list(agents), values or {}, list(files), "sonnet", "low")
+
+
+@pytest.mark.parametrize("name", catalog.preset_names())
+def test_free_question_fills_every_preset(name):
+    values = {"pack": "README.md"} if name.startswith("third_eyes") else {}
+    clean = runner.clean_values(name, values, "HPG thế nào?")
+    fields = catalog.describe(name)["fields"]
+    assert all(clean[f["name"]] for f in fields if f["required"])
+    assert all(clean[f["name"]] in {o["value"] for o in f["options"]} for f in fields if f["strict"])
+
+
+def test_ask_team_puts_question_in_every_step(engine):
+    run = wait(ask(engine, "Động lượng còn hiệu quả?", team="quant_strategy_desk"))
+    assert run["status"] == "done" and len(engine.calls) == 4
+    assert all("## Câu hỏi của người dùng\n\nĐộng lượng còn hiệu quả?" in c[2] for c in engine.calls)
+
+
+def test_ask_several_agents_then_merges(engine):
+    run = wait(ask(engine, agents=[("technical_analysis_panel", "ichimoku_analyst"), ("quant_strategy_desk", "screener")]))
+    assert run["status"] == "done", run
+    assert [s["kind"] for s in run["steps"]] == ["agent", "agent", "merge"]
+    sid, system, task = engine.calls[-1]
+    assert sid == "merge" and system.startswith(prompts.standards())
+    assert task.count("KQ-a") == 2
+    assert all("chạy độc lập" in c[2] for c in engine.calls[:2]) and "chạy độc lập" not in task
+
+
+def test_ask_company_agent_among_others_keeps_phase0_gate(engine):
+    engine.script["prep-facts"] = "FACTS: THIEU chưa có BCTC"
+    run = wait(ask(engine, agents=[("fundamental_research_team", "financial_analyst"), ("quant_strategy_desk", "screener")]))
+    states = {s["id"]: s["status"] for s in run["steps"]}
+    assert run["status"] == "failed" and states["a1-financial_analyst"] == "waiting" and states["merge"] == "waiting"
+
+
+def test_ask_not_about_a_company_passes_phase0(engine):
+    engine.script["prep"] = "FACTS: KHONG_AP_DUNG"
+    assert wait(ask(engine, "Ngành thép ra sao?", team="investment_committee"))["status"] == "done"
+
+
+@pytest.mark.parametrize("bad", [
+    {"question": "  "}, {"team": None}, {"agents": [("technical_analysis_panel", "ichimoku_analyst")]},
+    {"team": None, "agents": [("technical_analysis_panel", "x"), ("quant_strategy_desk", "screener")]},
+    {"team": None, "agents": [("quant_strategy_desk", str(i)) for i in range(5)]},
+    {"files": ["../../x"]}, {"files": ["0" * 16]}, {"team": "../x"}])
+def test_bad_asks(engine, bad):
+    with pytest.raises(runner.BadRequest):
+        ask(engine, **({"team": "quant_strategy_desk"} | bad))
+    assert not engine.runs
+
+
+def test_upload_then_ask_hands_file_to_agents(engine):
+    client = TestClient(create_app(engine, TOKEN, OWNER))
+    up = client.post("/api/files", params={"name": "../..\\Sao kê: Q3.PDF"}, content=b"%PDF", headers=head()).json()
+    assert up["name"] == "Sao kê_ Q3.pdf" and up["size"] == 4
+    body = {"question": "Đọc file này", "team": "quant_strategy_desk", "files": [up["id"]], "model": "haiku", "effort": "low"}
+    run = wait(engine.runs[client.post("/api/ask", json=body, headers=head()).json()["id"]])
+    path = engine.dir / run["id"] / "files" / "1-Sao kê_ Q3.pdf"
+    assert path.read_bytes() == b"%PDF" and not list(engine.uploads.iterdir())
+    assert all(path.as_posix() in c[2] for c in engine.calls)
+
+
+def test_upload_limits(engine, monkeypatch):
+    monkeypatch.setattr(runner, "MAX_FILE_BYTES", 10)
+    client = TestClient(create_app(engine, TOKEN, OWNER))
+    for name, content in (("a.exe", b"x"), (".pdf", b"x"), ("a.pdf", b"x" * 11), ("a.pdf", b"")):
+        assert client.post("/api/files", params={"name": name}, content=content, headers=head()).status_code == 400, name
+    assert not list(engine.uploads.iterdir())
