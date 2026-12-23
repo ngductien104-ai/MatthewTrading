@@ -127,3 +127,6 @@ _atlas_raw/
 
 # Gold alert: chat id va lich su tin hieu
 agent/data/gold_alert/
+
+# QuantTrading Mini App: phien chay, prompt va bao cao
+agent/.quant_app/
