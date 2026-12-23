@@ -8,7 +8,7 @@ from urllib.parse import urlencode
 import pytest
 from fastapi.testclient import TestClient
 
-from src.quant_app import auth, catalog, prompts, runner, vault
+from src.quant_app import auth, catalog, prompts, runner, vault, visuals
 from src.quant_app.app import create_app
 from src.swarm.presets import load_preset
 
@@ -319,3 +319,92 @@ def test_vault_error_keeps_run_and_is_retried(engine, obsidian, tmp_path):
     vault.archive(run, engine, obsidian)
     assert run["vault"] and "vault_error" not in run
     assert json.loads((engine.dir / run["id"] / "run.json").read_text("utf-8"))["vault"] == run["vault"]
+
+
+def block(kind, value):
+    return f"```{kind}\n{value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)}\n```"
+
+
+LINE = {"type": "line", "title": "T", "source": "DataPro", "labels": ["a", "b"], "series": [{"name": "S", "values": [1605.59, None]}]}
+CANDLE = {"type": "candle", "title": "T", "source": "s", "labels": ["a"], "ohlc": [[2, 4, 1, 3]]}
+
+
+def test_every_agent_prompt_explains_visuals():
+    for text in (prompts.system_prompt("quant_strategy_desk", load_preset("quant_strategy_desk")["agents"][0]["id"], {}),
+                 prompts.merge_system_prompt()):
+        assert text.startswith(prompts.standards()) and "report-visuals/SKILL.md" in text
+    assert "report-visuals" not in prompts.facts_system_prompt()
+
+
+def test_skill_examples_pass_the_checker(tmp_path):
+    text = (prompts.SKILLS / "report-visuals" / "SKILL.md").read_text("utf-8").replace("@gia_hpg.json", json.dumps(CANDLE))
+    report = tmp_path / "a" / "report.md"
+    report.parent.mkdir()
+    report.write_text(text, "utf-8")
+    assert len(visuals.BLOCK.findall(text)) == 3 and visuals.finish(report, tmp_path) == []
+
+
+@pytest.mark.parametrize("kind, value, message", [
+    ("chart", "{hỏng", "Expecting"),
+    ("chart", '{"type":"line","x":NaN}', "null"),
+    ("chart", LINE | {"type": "pie"}, "type"),
+    ("chart", LINE | {"source": ""}, "source"),
+    ("chart", LINE | {"labels": ["a"]}, "nhãn"),
+    ("chart", LINE | {"series": [{"name": "S", "values": ["1", 2]}]}, "không phải số"),
+    ("chart", LINE | {"series": [{"name": "S", "values": [10 ** 400, 2]}]}, "thứ 1"),
+    ("chart", LINE | {"lines": [{"name": "x"}]}, "lines"),
+    ("chart", CANDLE | {"ohlc": [[2, 1, 4, 3]]}, "thứ tự"),
+    ("chart", {"type": "range", "title": "T", "source": "s", "rows": [{"name": "r", "low": 3, "mid": 2, "high": 4}]}, "low"),
+    ("stats", [{"label": "x", "value": 5}], "dạng chữ"),
+    ("stats", [], "danh sách"),
+])
+def test_bad_visual_is_reported_and_left_alone(tmp_path, kind, value, message):
+    report = tmp_path / "a" / "report.md"
+    report.parent.mkdir()
+    text = "x\n\n" + block(kind, value) + "\n"
+    report.write_text(text, "utf-8")
+    errors = visuals.finish(report, tmp_path)
+    assert len(errors) == 1 and message in errors[0]
+    assert report.read_text("utf-8") == text and visuals.to_tables(text) == text
+
+
+def test_chart_file_is_inlined_only_from_inside_the_run(engine):
+    run = wait(start(engine))
+    step = run["steps"][0]
+    report = engine.report_path(run, step)
+    (report.parent / "gia.json").write_text(json.dumps(LINE), "utf-8")
+    (engine.dir / "ngoai.json").write_text(json.dumps(LINE), "utf-8")
+    report.write_text(block("chart", "@gia.json") + "\n\n" + block("chart", "@../../ngoai.json"), "utf-8")
+    errors = visuals.finish(report, engine.dir / run["id"])
+    assert len(errors) == 1 and "ngoai.json" in errors[0]
+    first = json.loads(visuals.BLOCK.search(report.read_text("utf-8"))[2])
+    other = engine.report_path(run, run["steps"][1])
+    other.write_text(block("chart", "@" + first["file"]), "utf-8")  # agent sau dùng lại hình
+    assert visuals.finish(other, engine.dir / run["id"]) == []
+
+
+def test_step_with_broken_chart_still_finishes_and_says_so(engine):
+    engine.script["merge"] = "kết luận\n\n" + block("chart", "{hỏng")
+    ids = [a["id"] for a in load_preset("quant_strategy_desk")["agents"][:2]]
+    run = wait(engine.ask("thử hình", None, [("quant_strategy_desk", i) for i in ids], {}, [], "sonnet", "low"))
+    assert run["status"] == "done" and "Hình trong báo cáo" in run["steps"][-1]["log"][-1]["text"]
+
+
+def test_vault_note_gets_tables_instead_of_chart_json(engine, obsidian):
+    run = wait(start(engine))
+    engine.report_path(run, runner.finals(run)[-1]).write_text(
+        block("stats", [{"label": "VN-Index", "value": "1.605,59", "delta": "-0,86%"}]) + "\n\n" + block("chart", LINE), "utf-8")
+    vault.archive(run, engine, obsidian)
+    text = (obsidian / run["vault"]).read_text("utf-8")
+    assert "| VN-Index | 1.605,59 | -0,86% |" in text and "| a | 1.605,59 |" in text and "Nguồn: DataPro" in text and "```" not in text
+
+
+@pytest.mark.parametrize("line, url", [
+    ("INF |  https://a-b-c.trycloudflare.com   |", "https://a-b-c.trycloudflare.com"),
+    ("INF |  https://a-b-c.z1.trycloudflare.com   |", "https://a-b-c.z1.trycloudflare.com"),
+    ("ERR Post https://api.trycloudflare.com/tunnel", ""),
+    ("INF Requesting new quick Tunnel on trycloudflare.com...", ""),
+])
+def test_tunnel_address_is_found_in_every_known_form(line, url):
+    from src.quant_app.app import tunnel_url
+    assert tunnel_url(line) == url

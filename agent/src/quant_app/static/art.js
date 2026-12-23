@@ -43,6 +43,7 @@ const ART = (() => {
     play: 'M7 4l13 8-13 8z', check: 'M4 13l5 5L20 6', cross: 'M6 6l12 12M18 6L6 18', pause: 'M8 5v14M16 5v14',
     attach: 'M20 11l-8.5 8.5a5 5 0 01-7-7L13 4a3.5 3.5 0 015 5l-8.5 8.5a1.7 1.7 0 01-2.5-2.5L14.5 7.5', send: 'M12 20V5M5 12l7-7 7 7', down: 'M6 9l6 6 6-6', spark: 'M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z', arrow: 'M7 17L17 7M9 7h8v8',
     clock: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l4 2', doc: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6',
+    palette: 'M12 3a9 9 0 100 18c2 0 2-2 1-3s0-3 2-3h3a3 3 0 003-3c0-5-4-9-9-9zM7.5 11v0M10.5 7v0M15 7.5v0', terminal: 'M3 5h18v14H3zM7 10l3 2.5L7 15M12.5 15H17', phone: 'M7 3h10v18H7zM11 18h2', sun: 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5', moon: 'M20 14A8.5 8.5 0 0110 4a8.5 8.5 0 1010 10z',
   };
   const PRESET = {
     fundamental_research_team: 'book', investment_committee: 'gavel', value_investing_committee_VN: 'crown', equity_research_team: 'search',

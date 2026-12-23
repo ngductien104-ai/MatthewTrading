@@ -227,6 +227,12 @@ class Telegram:
                 time.sleep(5)
 
 
+def tunnel_url(line: str) -> str:
+    """Địa chỉ quick tunnel trong một dòng nhật ký: a-b-c.trycloudflare.com hoặc a-b-c.z1.trycloudflare.com."""
+    found = re.search(r"https://(?!api\.)[a-z0-9.-]+\.trycloudflare\.com", line)
+    return found[0] if found else ""
+
+
 def tunnel(on_url, log_path: Path) -> None:
     """Giữ một Cloudflare quick tunnel; URL đổi mỗi lần nối lại nên gắn lại nút menu."""
     exe = shutil.which("cloudflared")
@@ -241,9 +247,7 @@ def tunnel(on_url, log_path: Path) -> None:
             for line in proc.stderr:
                 log.write(line)
                 log.flush()
-                found = re.search(r"https://[a-z0-9-]+\.trycloudflare\.com", line)
-                if found and "api." not in found[0]:
-                    url = found[0]
+                url = tunnel_url(line) or url
                 if url and "Registered tunnel connection" in line:
                     print("Mini App:", url, flush=True)
                     threading.Thread(target=on_url, args=(url,), daemon=True).start()

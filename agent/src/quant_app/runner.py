@@ -14,7 +14,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Callable
 
-from src.quant_app import catalog, prompts
+from src.quant_app import catalog, prompts, visuals
 from src.swarm.presets import load_preset
 
 REPO = prompts.REPO
@@ -339,6 +339,9 @@ class Engine:
             try:
                 error = {"agent": self._agent, "merge": self._agent, "facts": self._facts, "market": self._market,
                          "commodity": self._commodity}[step["kind"]](run, step)
+                if not error and step["kind"] in ("agent", "merge"):
+                    for problem in visuals.finish(self.report_path(run, step), self.dir / run["id"]):
+                        self._note(run, step, "Hình trong báo cáo: " + problem)
             except Exception as exc:  # một bước hỏng không được làm treo cả phiên
                 error = f"{type(exc).__name__}: {exc}"
             if run["id"] in self.stopping:

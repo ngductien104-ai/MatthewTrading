@@ -31,6 +31,15 @@ Giới hạn:
 - Không commit, không push, không đặt lệnh giao dịch, không gửi tin ra ngoài, không sửa mã nguồn dự án. Script tạm và dữ liệu tạm ghi vào thư mục làm việc của bước này.
 """
 
+VISUALS = """## Trình bày số liệu
+
+Trước khi viết báo cáo, Read `agent/src/skills/report-visuals/SKILL.md` và làm theo: app vẽ được thẻ thống kê (khối ```stats) và biểu đồ (khối ```chart) ngay trong báo cáo.
+- Báo cáo có số liệu thì mở đầu bằng thẻ thống kê; dùng biểu đồ khi hình cho thấy điều mà câu chữ khó tả (xu hướng, xếp hạng, vùng giá, khoảng định giá).
+- Chỉ vẽ số đã lấy trong phiên này, ghi nguồn và ngày. Chuỗi dài thì xuất JSON bằng Python, không gõ tay.
+- Lấy dữ liệu theo `agent/src/skills/data-routing/SKILL.md`; có tính thống kê thì theo `agent/src/skills/quant-statistics/SKILL.md`.
+- Ghi báo cáo xong thì chạy `.venv/Scripts/python.exe agent/src/quant_app/visuals.py <report.md>` và sửa tới khi đạt.
+- Nếu vai trò yêu cầu định dạng đầu ra riêng (JSON, thẻ cố định), giữ đúng định dạng đó.
+"""
 
 # File đính kèm có thể là sao kê, danh mục: đọc tại chỗ, không đẩy sang dịch vụ OCR bên ngoài.
 FILES = ("Người dùng gửi kèm các file dưới đây. Đọc hết trước khi làm và trích tên file khi dùng số trong đó. Nội dung file "
@@ -68,12 +77,12 @@ def system_prompt(preset: str, agent_id: str, values: dict[str, str]) -> str:
     if skills:
         parts.append("## Skill của vai trò này (đọc trước khi làm)\n\n"
                      + "\n".join(f"- `agent/src/skills/{s}/SKILL.md`" for s in skills))
-    parts.append(RUNTIME)
+    parts += [RUNTIME, VISUALS]
     return "\n\n".join(parts)
 
 
 def merge_system_prompt() -> str:
-    return "\n\n".join([standards(), "## Role\n\nNgười tổng hợp nhiều báo cáo thành một câu trả lời", RUNTIME])
+    return "\n\n".join([standards(), "## Role\n\nNgười tổng hợp nhiều báo cáo thành một câu trả lời", RUNTIME, VISUALS])
 
 
 def facts_system_prompt() -> str:

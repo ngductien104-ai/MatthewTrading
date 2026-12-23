@@ -277,7 +277,7 @@ function home(page) {
     draft.topic = t; for (const b of topics.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); fillIdeas();
   }}, pic(ART.icon(icon)), t)));
 
-  paint(h('div.top.home', null, h('p.day', null, [day[0].toUpperCase() + day.slice(1), left].filter(Boolean).join(' • ')),
+  paint(h('div.top.home', null, themeButton(), h('p.day', null, [day[0].toUpperCase() + day.slice(1), left].filter(Boolean).join(' • ')),
       h('h1', null, h('span', null, `Chào buổi ${hour < 11 ? 'sáng' : hour < 13 ? 'trưa' : hour < 18 ? 'chiều' : 'tối'},`), ' ', h('em', null, name || 'anh')), pic(ART.hero, 'heroBox')),
     h('div.composer', null, h('div.card', null, text, files, extra, input,
       h('div.tools', null, h('button.clip', {'aria-label': 'Đính kèm file', onclick: () => input.click()}, pic(ART.icon('attach'))), who, model, think, send)), error, under),
@@ -465,18 +465,31 @@ async function report(page) {
     if (!alive(page)) return;
     const art = h('article');
     art.innerHTML = r.html; // máy chủ render Markdown với HTML thô bị tắt
-    for (const t of art.querySelectorAll('table')) { const w = h('div.scroll'); t.replaceWith(w); w.append(t); }
+    charts.report(art, Math.min(innerWidth, 760) - 36);
     for (const a of art.querySelectorAll('a')) a.addEventListener('click', e => { e.preventDefault(); if (/^https?:/.test(a.href)) tg?.openLink ? tg.openLink(a.href) : window.open(a.href, '_blank', 'noopener'); });
-    paint(backLink(), h('div.top', null, h('p', {style: 'margin:0'}, r.role)), art);
+    paint(backLink(), h('div.top.slim', null, h('p', null, r.role), themeButton()), art);
   } catch (e) { fail(page, e); }
 }
 
 const MARK = {running: 'pulse', queued: 'clock', waiting: 'clock', done: 'check', failed: 'cross', stopped: 'pause'};
 const PAGES = {home, teams, setup, prompt, runs, run, report};
+const LOOKS = [
+  ['auto', 'Theo Telegram', 'Xanh vàng, tự sáng hoặc tối theo Telegram.', 'phone'],
+  ['light', 'Sáng', 'Xanh vàng trên nền trắng.', 'sun'],
+  ['dark', 'Tối', 'Xanh vàng trên nền tối.', 'moon'],
+  ['fincept', 'Fincept Terminal', 'Nền đen, chữ ngà, điểm nhấn cam, phông máy.', 'terminal']];
+const look = () => { const id = memory.get('look', 'auto'); return LOOKS.some(l => l[0] === id) ? id : 'auto'; };
 const theme = () => {
-  document.documentElement.dataset.theme = tg?.initData ? tg.colorScheme : matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light';
+  const auto = tg?.initData ? tg.colorScheme : matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light';
+  document.documentElement.dataset.theme = look() === 'auto' ? auto : look();
   try { const s = getComputedStyle(document.documentElement); tg?.setHeaderColor(s.getPropertyValue('--main').trim()); tg?.setBackgroundColor(s.getPropertyValue('--bg').trim()); } catch { /* Telegram bản cũ */ }
 };
+const themeButton = () => h('button.looks', {'aria-label': 'Đổi giao diện', 'aria-haspopup': 'dialog', onclick: () => {
+  const el = sheet('Giao diện', h('div.options', {role: 'radiogroup', 'aria-label': 'Giao diện'}, LOOKS.map(([id, name, hint, icon]) =>
+    h('button.choice', {role: 'radio', 'aria-checked': String(look() === id), onclick: () => { memory.set('look', id); theme(); el.close(); }},
+      pic(ART.icon(icon), 'tile.mini.look-' + id), h('span', null, h('b', null, name), h('small', null, hint)), look() === id && pic(ART.icon('check'), 'tick.on')))));
+}}, pic(ART.icon('palette')));
+const charts = CHARTS(h, svg);
 (async () => {
   tg?.ready(); tg?.expand(); theme(); tg?.onEvent('themeChanged', theme); tg?.BackButton?.onClick(back);
   ['spark', 'team', 'pulse'].forEach((n, i) => tabs.children[i].prepend(pic(ART.icon(n))));
