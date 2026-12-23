@@ -17,6 +17,7 @@ import threading
 import time
 from pathlib import Path
 
+import httpx
 import uvicorn
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
@@ -174,11 +175,17 @@ def create_app(engine: runner.Engine, token: str, owner: int) -> FastAPI:
 class Telegram:
     """Nút menu mở Mini App, trả lời /start và báo khi phiên chạy xong."""
 
+    NAME = "QuantTrading"
+    HELLO = "Chọn nhóm agent, model và mức suy nghĩ trong app. Phiên chạy xong em sẽ báo ở đây."
+
     def __init__(self, token: str, owner: int) -> None:
         self.bot, self.owner, self.url = Bot(token), owner, ""
 
+    def link(self, query: str = "") -> str:
+        return self.url + "/" + query
+
     def button(self, text: str, query: str = "") -> dict:
-        return {"inline_keyboard": [[{"text": text, "web_app": {"url": self.url + "/" + query}}]]}
+        return {"inline_keyboard": [[{"text": text, "web_app": {"url": self.link(query)}}]]}
 
     def set_url(self, url: str) -> None:
         self.url = url
@@ -196,7 +203,7 @@ class Telegram:
     def set_menu(self) -> None:
         """Chỉ gắn cho chat của chủ app; người khác mở bot không thấy URL."""
         self.bot.call("setChatMenuButton", chat_id=self.owner, menu_button=json.dumps(
-            {"type": "web_app", "text": "QuantTrading", "web_app": {"url": self.url + "/"}}))
+            {"type": "web_app", "text": self.NAME, "web_app": {"url": self.link()}}))
 
     def finished(self, run: dict) -> None:
         name = html.escape(" · ".join(filter(None, [run["title"], run["agent_role"], run["subject"]])))
@@ -211,17 +218,18 @@ class Telegram:
         except TelegramError as exc:
             print("Không gửi được thông báo:", exc, flush=True)
 
+    def received(self, message: dict) -> None:
+        if message.get("chat", {}).get("id") == self.owner and self.url:
+            self.set_menu()
+            self.bot.send(self.owner, self.HELLO, markup=self.button("Mở " + self.NAME))
+
     def poll(self) -> None:
         offset = 0
         while True:
             try:
                 for update in self.bot.updates(offset):
                     offset = update["update_id"] + 1
-                    chat = update.get("message", {}).get("chat", {}).get("id")
-                    if chat == self.owner and self.url:
-                        self.set_menu()
-                        self.bot.send(chat, "Chọn nhóm agent, model và mức suy nghĩ trong app. "
-                                            "Phiên chạy xong em sẽ báo ở đây.", markup=self.button("Mở QuantTrading"))
+                    self.received(update.get("message", {}))
             except TelegramError as exc:
                 print("Telegram:", exc, flush=True)
                 time.sleep(5)
@@ -233,13 +241,53 @@ def tunnel_url(line: str) -> str:
     return found[0] if found else ""
 
 
-def tunnel(on_url, log_path: Path) -> None:
+def reach(url: str) -> bool | None:
+    """Địa chỉ có mở được từ Internet không; None là chính máy này đang mất mạng nên chưa kết luận được.
+
+    Hỏi tên miền thẳng Cloudflare: DNS của nhà mạng còn nhớ kết quả "không tồn tại" nhiều phút sau khi tên miền mới lên.
+    """
+    host = url.removeprefix("https://")
+    with httpx.Client(timeout=15) as web:
+        try:
+            found = web.get("https://cloudflare-dns.com/dns-query", params={"name": host, "type": "A"}, headers={"accept": "application/dns-json"}).json()
+        except (httpx.HTTPError, ValueError):
+            return None
+        ip = next((a["data"] for a in found.get("Answer", []) if a["type"] == 1), None)
+        if not ip:
+            return False
+        try:
+            return web.get(f"https://{ip}/", headers={"Host": host}, extensions={"sni_hostname": host}).status_code == 200
+        except httpx.HTTPError:
+            return False
+
+
+def watch(url: str, proc, on_url, grace: float = 240, pause: float = 5, every: float = 60) -> None:
+    """Chỉ gắn nút khi địa chỉ thật sự mở được, rồi canh tiếp; địa chỉ chết thì tắt đường hầm để `tunnel` lập cái mới.
+
+    Cloudflare đôi khi báo đã kết nối mà không tạo tên miền (gặp 23/12/2026), và sau khi máy ngủ dậy địa chỉ cũ có thể mất hẳn.
+    """
+    live, bad, end = False, 0, time.monotonic() + grace
+    while proc.poll() is None:
+        ok = reach(url)
+        if ok and not live:
+            live = True
+            print("Mini App:", url, flush=True)
+            threading.Thread(target=on_url, args=(url,), daemon=True).start()
+        bad = bad + 1 if ok is False else 0
+        if ok is False and (bad >= 3 if live else time.monotonic() > end):
+            print("Địa chỉ không mở được, lập đường hầm mới", flush=True)
+            proc.terminate()
+            return
+        time.sleep(every if live else pause)
+
+
+def tunnel(on_url, log_path: Path, port: int = PORT) -> None:
     """Giữ một Cloudflare quick tunnel; URL đổi mỗi lần nối lại nên gắn lại nút menu."""
     exe = shutil.which("cloudflared")
     if not exe:
         sys.exit("Thiếu cloudflared")
     while True:
-        proc = subprocess.Popen([exe, "tunnel", "--no-autoupdate", "--url", f"http://127.0.0.1:{PORT}"],
+        proc = subprocess.Popen([exe, "tunnel", "--no-autoupdate", "--url", f"http://127.0.0.1:{port}"],
                                 stderr=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True, encoding="utf-8",
                                 errors="replace", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         url = ""
@@ -249,8 +297,7 @@ def tunnel(on_url, log_path: Path) -> None:
                 log.flush()
                 url = tunnel_url(line) or url
                 if url and "Registered tunnel connection" in line:
-                    print("Mini App:", url, flush=True)
-                    threading.Thread(target=on_url, args=(url,), daemon=True).start()
+                    threading.Thread(target=watch, args=(url, proc, on_url), daemon=True).start()
                     url = ""
         proc.wait()
         print("Đường hầm rớt, nối lại sau 10 giây", flush=True)

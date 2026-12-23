@@ -1,0 +1,8 @@
+/* Trong FinceptTerminal thanh dưới là của app cha, nên thẻ của QuantTrading lên đầu khung. */
+#tabs{inset:0 0 auto;border-top:0;border-bottom:1px solid var(--line);padding-bottom:0}
+#tabs button{height:46px;font-size:14px}
+#tabs [aria-current=page]{box-shadow:inset 0 -3px var(--gold)}
+body:has(#tabs:not([hidden])){padding-top:46px}
+body:has(#tabs:not([hidden])) .find{top:46px}
+main{padding-bottom:96px}
+.looks{display:none}

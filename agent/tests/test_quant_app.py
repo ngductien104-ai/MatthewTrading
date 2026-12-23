@@ -408,3 +408,43 @@ def test_vault_note_gets_tables_instead_of_chart_json(engine, obsidian):
 def test_tunnel_address_is_found_in_every_known_form(line, url):
     from src.quant_app.app import tunnel_url
     assert tunnel_url(line) == url
+
+
+@pytest.mark.parametrize("seen,attached,closed", [
+    ([False, False, True, False, True, False, False, False], 1, True),  # sống rồi chết hẳn
+    ([False] * 50, 0, True),  # Cloudflare báo kết nối nhưng không tạo tên miền
+    ([True, None, None, None, None, "tắt"], 1, False),  # mất mạng ở nhà thì giữ nguyên địa chỉ
+])
+def test_dead_tunnel_is_replaced(monkeypatch, seen, attached, closed):
+    from src.quant_app import app
+
+    left, calls = list(seen), []
+    proc = type("P", (), {"done": False, "poll": lambda self: 0 if self.done or left[:1] == ["tắt"] else None, "terminate": lambda self: setattr(self, "done", True)})()
+    monkeypatch.setattr(app, "reach", lambda url: left.pop(0))
+    app.watch("https://x", proc, calls.append, grace=.05, pause=.01, every=.01)
+    time.sleep(.05)
+    assert (len(calls), proc.done) == (attached, closed)
+
+
+@pytest.mark.parametrize("dns,page,expected", [
+    ({"Status": 0, "Answer": [{"type": 1, "data": "104.16.0.1"}]}, 200, True),
+    ({"Status": 0, "Answer": [{"type": 1, "data": "104.16.0.1"}]}, 530, False),
+    ({"Status": 3}, 200, False),
+    (None, 200, None),
+])
+def test_reach_asks_cloudflare_then_opens_the_page(monkeypatch, dns, page, expected):
+    import httpx
+
+    from src.quant_app import app
+
+    def answer(request):
+        if request.url.host == "cloudflare-dns.com":
+            if dns is None:
+                raise httpx.ConnectError("mất mạng")
+            return httpx.Response(200, json=dns)
+        assert request.url.host == "104.16.0.1" and request.headers["host"] == "a.trycloudflare.com"
+        return httpx.Response(page)
+
+    real = httpx.Client
+    monkeypatch.setattr(app.httpx, "Client", lambda **kw: real(transport=httpx.MockTransport(answer), **kw))
+    assert app.reach("https://a.trycloudflare.com") is expected

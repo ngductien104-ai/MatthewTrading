@@ -130,3 +130,6 @@ agent/data/gold_alert/
 
 # QuantTrading Mini App: phien chay, prompt va bao cao
 agent/.quant_app/
+
+# FinceptTerminal Mini App: hoi thoai AI, quyen truy cap cua khach, bang gia
+agent/.fincept_app/
