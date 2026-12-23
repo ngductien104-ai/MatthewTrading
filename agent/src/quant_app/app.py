@@ -26,7 +26,7 @@ from markdown_it import MarkdownIt
 from pydantic import BaseModel
 
 from src.gold_alert.telegram import Bot, TelegramError
-from src.quant_app import auth, catalog, prompts, runner
+from src.quant_app import auth, catalog, prompts, runner, vault
 
 PORT = 8820
 STATIC = Path(__file__).parent / "static"
@@ -60,12 +60,6 @@ def summary(run: dict) -> dict:
     steps = run["steps"]
     return {k: run[k] for k in ("id", "title", "agent_role", "subject", "model", "effort", "status", "created", "ended")} | {
         "done": sum(s["status"] == "done" for s in steps), "total": len(steps)}
-
-
-def finals(run: dict) -> list[str]:
-    """Bước cuối: không bước nào khác cần tới nó."""
-    needed = {d for s in run["steps"] for d in s["deps"]}
-    return [s["id"] for s in run["steps"] if s["id"] not in needed]
 
 
 def create_app(engine: runner.Engine, token: str, owner: int) -> FastAPI:
@@ -149,8 +143,9 @@ def create_app(engine: runner.Engine, token: str, owner: int) -> FastAPI:
         run = find(run_id)
         steps = [{k: s[k] for k in ("id", "role", "status", "log", "summary", "error", "started", "ended", "tokens", "deps")}
                  | {"report": engine.report_path(run, s).exists()} for s in run["steps"]]
-        return summary(run) | {"steps": steps, "finals": finals(run), "values": run["values"], "note": run["note"],
+        return summary(run) | {"steps": steps, "finals": [s["id"] for s in runner.finals(run)], "values": run["values"], "note": run["note"],
                                "question": run.get("question", ""), "files": run.get("files", []),
+                               "vault": run.get("vault", ""), "vault_error": run.get("vault_error", ""),
                                "quota": engine.quota}
 
     @app.get("/api/runs/{run_id}/report/{step_id}", dependencies=guard)
@@ -206,7 +201,7 @@ class Telegram:
     def finished(self, run: dict) -> None:
         name = html.escape(" · ".join(filter(None, [run["title"], run["agent_role"], run["subject"]])))
         if run["status"] == "done":
-            last = next(s for s in run["steps"] if s["id"] == finals(run)[-1])
+            last = runner.finals(run)[-1]
             text = f"✅ <b>{name}</b>\n\n{html.escape(last['summary'][:900])}"
         else:
             bad = next((s for s in run["steps"] if s["status"] == "failed"), None)
@@ -285,7 +280,15 @@ def main() -> None:
     die_together()
 
     telegram = Telegram(token, int(owner))
-    engine = runner.Engine(telegram.finished)
+    engine = runner.Engine()
+
+    def finished(run: dict) -> None:
+        vault.archive(run, engine)
+        telegram.finished(run)
+
+    engine.on_finish = finished
+    for run in sorted(engine.runs.values(), key=lambda r: r["created"]):  # phiên xong từ trước mà chưa lưu
+        vault.archive(run, engine)
     fixed = os.getenv("QUANT_PUBLIC_URL", "").strip().rstrip("/")
     if fixed:
         threading.Thread(target=telegram.set_url, args=(fixed,), daemon=True).start()

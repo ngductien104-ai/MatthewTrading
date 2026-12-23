@@ -113,6 +113,12 @@ def clean_values(preset: str, values: dict, question: str) -> dict[str, str]:
     return clean
 
 
+def finals(run: dict) -> list[dict]:
+    """Bước cuối: không bước nào khác cần tới nó."""
+    needed = {d for s in run["steps"] for d in s["deps"]}
+    return [s for s in run["steps"] if s["id"] not in needed]
+
+
 class Engine:
     def __init__(self, on_finish: Callable[[dict], None] = lambda run: None, data: Path = DATA) -> None:
         self.dir = data / "runs"

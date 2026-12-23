@@ -29,6 +29,8 @@ URL tunnel đổi mỗi lần khởi động; nút menu tự cập nhật, còn 
   + bảng đổi tên công cụ (`prompts.py`). Sửa preset hoặc STANDARDS là app nhận ngay, không cần khởi động lại.
 - Preset phân tích doanh nghiệp chạy Phase 0 trước; thiếu `FACTS.md` thì cổng đóng và phiên dừng.
 - Bước lỗi hoặc hết quota: bấm "Chạy tiếp từ bước dở", các bước đã xong được giữ nguyên.
+- Phiên xong thì báo cáo cuối được chép vào vault Obsidian, thư mục `45_QuantTrading/`, thêm một dòng ở `QuantTrading_MOC`
+  và link tới MOC của mã được hỏi (`vault.py`). Lỗi khi lưu hiện ở trang phiên và được thử lại ở lần khởi động sau.
 - Agent chạy ở permission mode `auto`, không commit, không push. Phiên lưu ở `agent/.quant_app/runs/` (không vào git).
 
 ## Bảo mật

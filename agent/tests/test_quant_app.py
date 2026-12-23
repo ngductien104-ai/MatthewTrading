@@ -8,7 +8,7 @@ from urllib.parse import urlencode
 import pytest
 from fastapi.testclient import TestClient
 
-from src.quant_app import auth, catalog, prompts, runner
+from src.quant_app import auth, catalog, prompts, runner, vault
 from src.quant_app.app import create_app
 from src.swarm.presets import load_preset
 
@@ -269,3 +269,53 @@ def test_upload_limits(engine, monkeypatch):
     for name, content in (("a.exe", b"x"), (".pdf", b"x"), ("a.pdf", b"x" * 11), ("a.pdf", b"")):
         assert client.post("/api/files", params={"name": name}, content=content, headers=head()).status_code == 400, name
     assert not list(engine.uploads.iterdir())
+
+
+@pytest.fixture
+def obsidian(tmp_path):
+    root = tmp_path / "vault"
+    for path in ("10_CoPhieu/HPG/HPG_MOC.md", "10_CoPhieu/NganHang/TCB/TCB_MOC.md"):
+        (root / path).parent.mkdir(parents=True)
+        (root / path).write_text("# MOC", "utf-8")
+    return root
+
+
+def test_vault_saves_final_report_once_and_links_ticker(engine, obsidian):
+    ask = 'hpg có nên mua? [[x]] | "thử"'
+    run = wait(engine.ask(ask, None, [("quant_strategy_desk", a["id"]) for a in load_preset("quant_strategy_desk")["agents"][:2]],
+                          {}, [], "sonnet", "low"))
+    vault.archive(run, engine, obsidian)
+    note = obsidian / run["vault"]
+    text, moc = note.read_text("utf-8"), note.with_name("QuantTrading_MOC.md")
+    assert "KQ-merge" in text and "KQ-a1" not in text and ask in text
+    assert "[[HPG_MOC]]" in text and "TCB_MOC" not in text
+    note.write_text("anh đã sửa", "utf-8")
+    run["vault"] = ""  # như khi app tắt trước lúc ghi dấu đã lưu
+    vault.archive(run, engine, obsidian)
+    assert note.read_text("utf-8") == "anh đã sửa"
+    assert moc.read_text("utf-8").count(f"[[{note.stem}]]") == 1 and "[[x]]" not in moc.read_text("utf-8")
+    note.unlink()  # anh xoá note: khởi động lại không được tạo lại
+    vault.archive(run, engine, obsidian)
+    assert not note.exists()
+
+
+def test_vault_lists_newest_first_and_skips_failed_runs(engine, obsidian):
+    first, second = wait(start(engine)), wait(start(engine))
+    engine.script["fail"] = [first["steps"][0]["id"]]
+    failed = wait(start(engine))
+    for run in (first, second, failed):
+        vault.archive(run, engine, obsidian)
+    assert not failed.get("vault")
+    index = (obsidian / "45_QuantTrading/QuantTrading_MOC.md").read_text("utf-8")
+    assert index.index(second["vault"][16:-3]) < index.index(first["vault"][16:-3])
+
+
+def test_vault_error_keeps_run_and_is_retried(engine, obsidian, tmp_path):
+    run = wait(start(engine))
+    vault.archive(run, engine, tmp_path / "missing")
+    assert run["status"] == "done" and "vault Obsidian" in run["vault_error"]
+    detail = TestClient(create_app(engine, TOKEN, OWNER)).get(f"/api/runs/{run['id']}", headers=head()).json()
+    assert detail["vault_error"] and detail["finals"] == [run["steps"][-1]["id"]]
+    vault.archive(run, engine, obsidian)
+    assert run["vault"] and "vault_error" not in run
+    assert json.loads((engine.dir / run["id"] / "run.json").read_text("utf-8"))["vault"] == run["vault"]

@@ -42,6 +42,8 @@ async function api(path, body, raw) {
     res = await fetch('api/' + path, {method: body ? 'POST' : 'GET', body: raw ? body : body && JSON.stringify(body),
       headers: {Authorization: 'tma ' + (tg?.initData || ''), 'Content-Type': 'application/json'}});
   } catch { throw new Error('Không nối được máy của anh. Kiểm tra cửa sổ QuantTrading còn mở không.'); }
+  // Cloudflare trả 502/530 khi đường hầm cũ đã đóng: địa chỉ này không sống lại, bấm Thử lại cũng vô ích.
+  if (res.status === 502 || res.status === 530) throw new Error('App trên máy vừa khởi động lại nên địa chỉ đã đổi. Đóng cửa sổ này rồi mở lại bằng nút QuantTrading cạnh ô nhập tin. Phiên và báo cáo vẫn còn trong tab Phiên chạy.');
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(typeof json.detail === 'string' ? json.detail : 'Máy chủ báo lỗi ' + res.status);
   return json;
@@ -446,7 +448,8 @@ async function run(page) {
     if (page.shown !== r.status) { page.shown = r.status; page.scene.replaceChildren(pic(ART.scene(r.status), 'sceneBox')); }
     page.live.replaceChildren(
       h('section', null, h('h2.' + r.status, null, r.status === 'running' ? `Đang chạy, xong ${r.done}/${r.total} bước, ${span(r.created)}` : `${STATE[r.status]} lúc ${stamp(r.ended)}`),
-        h('div.meter', null, r.steps.map(s => h('i.' + s.status)))),
+        h('div.meter', null, r.steps.map(s => h('i.' + s.status))),
+        r.vault ? h('p.small', null, 'Đã lưu vào Obsidian: ' + r.vault) : r.vault_error && h('p.small', null, 'Chưa lưu được vào Obsidian: ' + r.vault_error)),
       h('section', null, r.steps.map(step)),
       h('div.bar', null, r.status === 'running' ? h('button.go.plain', {onclick: act('stop')}, pic(ART.icon('pause')), 'Dừng phiên')
         : r.status === 'done' ? h('button.go', {onclick: () => open({name: 'report', run: r.id, step: final.id})}, pic(ART.icon('doc')), 'Đọc báo cáo cuối')
