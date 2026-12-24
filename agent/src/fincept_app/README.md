@@ -58,6 +58,11 @@ thì app theo. `desk-shim.js` thay nguồn dữ liệu, nơi lưu trữ và ẩn
 - Bot chỉ báo có tin mới, không kèm tên hay nội dung; đang mở phòng thì không nhắc, chưa đọc thì không nhắc dồn trong 10 phút. Khách tối đa 10 tin một phút.
 - *Thu hồi* xoá hẳn nội dung và báo cáo của tin đó trên máy. Thu hồi quyền của khách thì khách mất phòng, chủ app vẫn đọc lại được.
 
+## Hướng dẫn cho khách mới
+
+Lần đầu mở app, khách được dẫn qua từng thẻ trên màn hình thật (`TOUR` và `tour()` trong `static/app.js`); nút **?** mở lại. "Đã xem" nhớ trên từng máy. Khách vào từ tin nhắn hay bản tin của bot thì để
+lần mở sau. Bảng hỏi IPS chờ hướng dẫn đóng rồi mới hiện. Đổi bố cục một thẻ thì kiểm tra lại ô `at` của bước tương ứng: không thấy chỗ cần chỉ thì bước đó chỉ còn sáng thẻ ở thanh dưới.
+
 ## Khuyến nghị, IPS, bản tin
 
 - **Khuyến nghị** đăng trong app nằm ở `.fincept_app/signals.json`. Khuyến nghị đăng trên website sau mốc `since` trong file đó cũng tự hiện; cũ hơn thì ẩn, kho website giữ nguyên.

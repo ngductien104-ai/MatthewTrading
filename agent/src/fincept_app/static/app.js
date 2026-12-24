@@ -209,6 +209,7 @@ function command() {
       const code = input.value.trim().toUpperCase(), hits = search(code);
       if (hits[0]?.[0] === code) { done(); open({name: 'symbol', s: code}); } else ask();
     }}, input),
+    !master() && h('button.tool.ask0', {'aria-label': 'Hướng dẫn sử dụng', 'aria-haspopup': 'dialog', onclick: () => tour()}, '?'),
     h('button.tool', {'aria-label': 'Đổi giao diện', 'aria-haspopup': 'dialog', onclick: themes}, icon('palette')));
 }
 document.addEventListener('click', e => { if (!cmd.contains(e.target)) closeFound(); });
@@ -614,6 +615,7 @@ function client(page) {
     const his = d.history, sec = d.sectors.slice(0, 5);
     if (d.sectors.length > 5) sec[4] = {name: 'Ngành khác', weight: d.sectors.slice(4).reduce((n, x) => n + x.weight, 0)};
     const from = d.self ? 'Danh mục tự nhập, giá DataPro' : 'Sổ Portfolio Fincept, giá DataPro', edit = () => ownForm(d, got => { page.data = got; render(got); });
+    if (page.edit) { page.edit = false; edit(); } // tới từ bước cuối của hướng dẫn
     if (d.self && !d.items.length) {
       paint(master() && backLink(), page.picker, h('div.hall', null, h('h1', null, master() ? page.who || d.name : 'Danh mục của anh/chị'), h('p.note', {style: 'color:inherit;opacity:.85;margin-top:6px'}, master() ? 'Khách này chưa nhập cổ phiếu nào.' : 'Nhập các mã đang giữ để xem lãi lỗ theo giá hiện tại, phân bổ ngành và so với VN-Index. Chỉ anh/chị và chuyên viên tư vấn xem được.')),
         !master() && h('div.pad.acts2', null, h('button.act', {onclick: edit}, icon('pie'), 'Nhập danh mục')));
@@ -1004,6 +1006,78 @@ async function pickReport(done) {
   const el = sheet('Gửi báo cáo nào?', list.length ? h('div', null, list.map(r => h('button.brief', {onclick: () => { el.close(); done({kind: 'report', run: r.run, step: r.step, title: r.title}); }}, pic(ART.icon('doc'), 'tile.mini'), h('span', null, h('b', null, r.title), h('small', null, `${r.by}, ${ago(r.at)}`))))) : h('p.empty', null, bad || 'Chưa có báo cáo nào chạy xong.'));
 }
 
+/* ---------- hướng dẫn cho khách ----------
+   Đi qua màn hình thật: tối nền, chừa sáng chỗ đang nói tới và thẻ tương ứng ở thanh dưới. */
+const TOUR = () => {
+  const guest = !!me.own;
+  return [
+    {tab: 'mine', title: 'Chào anh/chị', text: `Xem nhanh ${guest ? 6 : 7} chỗ hay dùng nhất, chưa tới một phút. Muốn xem lại lúc nào thì bấm dấu ? ở góc trên.`, next: 'Bắt đầu'},
+    guest ? {tab: 'mine', at: '.act', title: 'Danh mục của anh/chị', text: 'Nhập mã, số cổ phiếu và giá vốn. App tính lãi lỗ theo giá mới nhất và tỷ trọng từng ngành.'}
+      : {tab: 'mine', at: '.hall', title: 'Danh mục của anh/chị', text: 'Giá trị, lãi lỗ hôm nay và lãi lỗ tạm tính, theo giá mới nhất. Kéo xuống để xem từng mã.'},
+    !guest && {tab: 'mine', at: '.tools', title: 'Soi kỹ danh mục', text: 'Mỗi nút mở một góc nhìn: tỷ trọng ngành, hiệu quả, rủi ro.'},
+    {tab: 'dash', at: '.hall', title: 'Thị trường', text: 'Chỉ số, mã nổi bật và khối ngoại. Trong bản đồ ngành, chạm một ngành để xem từng mã.'},
+    {tab: 'news', at: '.subs', title: 'Tin tức', text: 'Tin mới tự cập nhật mỗi phút. Mục Bản tin có tổng kết phiên trưa và phiên chiều.'},
+    {tab: 'signals', at: '', title: 'Tín hiệu', text: 'Khuyến nghị chuyên viên gửi: giá vào, dừng lỗ, mục tiêu và giá đang ở đâu.'},
+    {tab: 'xchat', at: '.box .card', title: 'Hỏi chuyên viên', text: 'Nhắn câu hỏi ở đây, bấm Gửi kèm để thêm biểu đồ hoặc danh mục. Có trả lời thì bot Telegram báo.'},
+    {tab: 'mine', at: '#cmd form', title: 'Tìm nhanh một mã', text: 'Gõ mã như FPT để xem biểu đồ, chỉ số và tin của mã đó. Gõ cả câu thì câu hỏi chuyển sang Xsigma Chat.'},
+  ].filter(Boolean);
+};
+const toured = () => 'ft.tour.' + me.id;
+/* `after` chạy khi khách đóng hướng dẫn, dù xem hết hay bỏ qua */
+function tour(after) {
+  if (sheetEl) return;
+  const steps = TOUR(), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  let i = 0, going = '', scrolled = -1;
+  const shade = h('div.shade'), ring = h('div.ring'), title = h('h2', {tabindex: -1}), text = h('p'), count = h('span.note'), dots = h('div.dots', {'aria-hidden': 'true'}, steps.map(() => h('i')));
+  const prev = h('button.act.alt', {onclick: () => go(i - 1)}, 'Quay lại'), next = h('button.act', {onclick: () => i < steps.length - 1 ? go(i + 1) : finish()});
+  const tip = h('div.tip', null, h('div.head', null, count, h('button.link', {onclick: () => el.close()}, 'Bỏ qua')), h('div', {'aria-live': 'polite'}, title, text), dots, h('div.acts2', null, prev, next));
+  const el = h('dialog.tour', {'aria-label': 'Hướng dẫn sử dụng'}, shade, ring, tip);
+  const box = (node, pad) => { const r = node.getBoundingClientRect(); return {l: r.left - pad, t: r.top - pad, r: r.right + pad, b: r.bottom + pad}; };
+  const hole = b => `M${b.l} ${b.t}H${b.r}V${b.b}H${b.l}Z`;
+  const place = () => {
+    const step = steps[i], W = innerWidth, H = innerHeight, bar = box(cmd, 0).b, floor = box(nav, 0).t;
+    const button = nav.querySelector(`[data-tab=${step.tab}]`), target = step.at && (step.at[0] === '#' ? document : view).querySelector(step.at);
+    if (target && scrolled !== i) { // chỗ cần chỉ nằm dưới màn hình thì cuộn tới một lần
+      const r = target.getBoundingClientRect();
+      if (step.at[0] !== '#' && (r.top < bar || r.bottom > floor - 40)) scrollBy(0, r.top - bar - 24);
+      scrolled = i;
+    }
+    const tall = tip.offsetHeight;
+    let cut = `M0 0H${W}V${H}H0Z`, b = null, below = false;
+    if (target) {
+      b = box(target, 4); b.l = Math.max(b.l, 4); b.r = Math.min(b.r, W - 4); b.t = Math.max(b.t, 4); b.b = Math.min(b.b, floor - 2);
+      below = b.b + 14 + tall < floor;
+      if (!below && b.t - 14 - tall < 8) { below = true; b.b = Math.max(b.t + 40, floor - tall - 28); } // máy nhỏ: thu vùng sáng để không bị khung chữ đè
+      if (b.b - b.t < 12) b = null;
+    }
+    if (i) cut += hole(box(button, 0));
+    if (b) cut += hole(b);
+    shade.style.clipPath = `path(evenodd,"${cut}")`;
+    ring.hidden = !b;
+    if (b) ring.style.cssText = `left:${b.l}px;top:${b.t}px;width:${b.r - b.l}px;height:${b.b - b.t}px`;
+    const y = !i ? (H - tall) / 2 : !b ? floor - tall - 14 : below ? b.b + 14 : b.t - tall - 14;
+    tip.style.top = Math.max(8, Math.min(y, H - tall - 8)) + 'px';
+  };
+  const go = n => {
+    i = n;
+    const step = steps[i];
+    if (stack.length !== 1 || stack[0].name !== step.tab) { stack = []; open({name: step.tab}); }
+    title.textContent = step.title; text.textContent = step.text; count.textContent = i ? `${i}/${steps.length - 1}` : '';
+    [...dots.children].forEach((d, k) => d.classList.toggle('on', k <= i));
+    prev.hidden = !i; next.textContent = step.next || (i < steps.length - 1 ? 'Tiếp' : me.own ? 'Mở danh mục' : 'Xong');
+    place(); title.focus({preventScroll: true});
+    if (!calm) { tip.classList.remove('in'); void tip.offsetWidth; tip.classList.add('in'); }
+  };
+  const finish = () => { going = 'done'; el.close(); };
+  const watch = setInterval(place, 200); // dữ liệu tải xong thì trang xê dịch, vùng sáng đi theo
+  addEventListener('resize', place);
+  el.addEventListener('close', () => {
+    clearInterval(watch); removeEventListener('resize', place); el.remove(); sheetEl = null; memory.set(toured(), '1');
+    stack = []; open({name: 'mine', edit: going === 'done' && !!me.own}); after?.();
+  });
+  document.body.append(el); sheetEl = el; el.showModal(); go(0); backButton();
+}
+
 /* ---------- mở app ---------- */
 const PAGES = {dash, news, book, signals, quant, desk, chat, xchat, doc, mine, symbol: symbolPage, client, access, paper, brief, ips, ipsQueue};
 function badge() {
@@ -1040,7 +1114,8 @@ document.addEventListener('visibilitychange', pulse);
   open({name: roots()[0]}); pulse();
   if (q.get('brief')) { stack = [{name: 'news', sub: 'brief'}]; open({name: 'brief', id: q.get('brief')}); }
   if (master() && q.get('ips')) { stack = [{name: 'ipsQueue'}]; open({name: 'ips', id: q.get('ips')}); }
-  if (me.noIps?.length) { const pid = me.noIps[0]; api('portfolio/' + encodeURIComponent(pid)).then(d => sheetEl || ipsForm(pid, d.name, () => open({name: 'ips', id: pid}))).catch(() => {}); }
+  const askIps = () => { if (me.noIps?.length) { const pid = me.noIps[0]; api('portfolio/' + encodeURIComponent(pid)).then(d => sheetEl || ipsForm(pid, d.name, () => open({name: 'ips', id: pid}))).catch(() => {}); } };
+  if (!master() && me.portfolios.length && !q.get('brief') && !memory.get(toured(), '')) tour(askIps); else askIps(); // khách tới từ một tin của bot thì để lần sau
   if (master() && q.get('access')) { stack = [{name: 'book'}]; open({name: 'access'}); }
 })();
 }
