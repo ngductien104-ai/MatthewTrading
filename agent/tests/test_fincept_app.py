@@ -12,7 +12,7 @@ import pytest
 pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient  # noqa: E402
 
-from src.fincept_app import analytics, sources  # noqa: E402
+from src.fincept_app import analytics, briefs, desk, ips, signals, sources  # noqa: E402
 from src.fincept_app import app as fincept  # noqa: E402
 from src.fincept_app.access import Access  # noqa: E402
 from src.fincept_app import seal  # noqa: E402
@@ -29,14 +29,37 @@ def quote(s: str, c: float, ref: float) -> dict:
 
 BOOK = {"import": {"bookDate": "2026-12-20"}, "portfolios": [
     {"id": "p-ann", "name": "Khách A", "owner": "***001", "assets": [{"symbol": "AAA", "quantity": 1000, "avgCost": 10, "marketPriceAtImport": 12}]},
-    {"id": "p-bob", "name": "Khách B", "owner": "***002", "assets": [{"symbol": "AAA", "quantity": 500, "avgCost": 8000, "marketPriceAtImport": 12000}]}]}
+    {"id": "p-bob", "name": "Khách B", "owner": "***002", "source": {"kind": "daily-excel", "file": "so-tong.xlsx"}, "assets": [{"symbol": "AAA", "quantity": 500, "avgCost": 8000, "marketPriceAtImport": 12000}]}]}
+
+
+class FakeIps:
+    """Thay server/ips.py của website: một câu hỏi, ghi vào bộ nhớ."""
+    SCHEMA, TEXT_FIELDS = "thu/v1", [("signer", "Họ tên", 120)]
+    QUESTIONS = [("goal", "g", "Mục tiêu?", [("a", "An toàn", 1), ("b", "Tăng trưởng", 5)])]
+
+    def __init__(self):
+        self.store = {}
+
+    def load(self, root, tenant):
+        return dict(self.store)
+
+    def validate(self, payload):
+        if payload["answers"].get("goal") not in ("a", "b"):
+            raise ValueError("Còn câu chưa trả lời")
+        return payload["answers"]
+
+    def save(self, root, tenant, parsed, actor, person, file_name=""):
+        self.store[person["id"]] = parsed | {"actor": actor}
 
 
 class FakeBot:
     username = "bot_thu"
 
     def __init__(self):
-        self.welcomed, self.hidden = [], []
+        self.welcomed, self.hidden, self.filled = [], [], []
+
+    def ips_filled(self, pid):
+        self.filled.append(pid)
 
     def welcome(self, grant):
         self.welcomed.append(grant["tg"])
@@ -49,11 +72,17 @@ class FakeBot:
 def world(tmp_path, monkeypatch):
     book = json.loads(json.dumps(BOOK))
     monkeypatch.setattr(sources, "portfolio_book", lambda: book)
+    monkeypatch.setattr(sources, "book_version", lambda: "o1")
+    monkeypatch.setattr(sources, "DATA", tmp_path)
+    site = FakeIps()
+    monkeypatch.setattr(ips, "site", lambda: site)
+    monkeypatch.setattr(ips, "view", lambda pid, master: {"id": pid, "filled": pid in site.store})
     monkeypatch.setattr(sources, "quotes", lambda: {"at": "2026-12-23T15:00:00+07:00", "rows": {"AAA": quote("AAA", 12, 11)}})
     monkeypatch.setattr(sources, "sectors", lambda: {"AAA": "Thép"})
     monkeypatch.setattr(sources, "daily", lambda *a, **k: [])
     monkeypatch.setattr(sources, "published_signals", lambda: [])
     monkeypatch.setattr(analytics, "_history", lambda *a: {})
+    monkeypatch.setattr(desk, "_histories", lambda symbols: {})
     access, bot = Access(tmp_path), FakeBot()
     client = TestClient(fincept.create_app(Chats(tmp_path), access, TOKEN, OWNER, "2:quant", bot))
 
@@ -61,7 +90,7 @@ def world(tmp_path, monkeypatch):
         fields = {"auth_date": str(int(time.time())), "user": json.dumps({"id": uid})}
         return client.request(method, path, headers={"Authorization": "tma " + urlencode(fields | {"hash": auth.sign(fields, token)})}, **kw)
 
-    call.access, call.bot, call.book, call.client = access, bot, book, client
+    call.access, call.bot, call.book, call.client, call.ips = access, bot, book, client, site
     return call
 
 
@@ -75,7 +104,7 @@ def let_in(world, tg, pid):
 def test_client_sees_only_own_portfolio(world):
     let_in(world, ANN, "p-ann")
     let_in(world, BOB, "p-bob")
-    assert world(ANN, "/api/me").json() == {"role": "client", "portfolios": ["p-ann"]}
+    assert world(ANN, "/api/me").json() == {"role": "client", "portfolios": ["p-ann"], "noIps": ["p-ann"]}
     assert world(ANN, "/api/portfolio/p-ann").json()["name"] == "Khách A"
     assert world(ANN, "/api/portfolio/p-bob").status_code == 404
     assert world(BOB, "/api/portfolio/p-ann").status_code == 404
@@ -84,23 +113,50 @@ def test_client_sees_only_own_portfolio(world):
     assert not {"held", "signals"} & set(world(ANN, "/api/symbol/AAA").json())
 
 
+def test_desk_gives_a_client_nothing_about_others(world):
+    let_in(world, ANN, "p-ann")
+    for path, method in (("", "GET"), ("/quotes", "GET"), ("/notes", "POST")):
+        body = {"json": {"key": "fvn.goals.v1", "value": "[]"}} if method == "POST" else {}
+        assert world(ANN, "/api/desk/p-bob" + path, method, **body).status_code == 404
+        assert world(ANN, "/api/desk/p-ann" + path, method, **body).status_code == 200
+    text = world(ANN, "/api/desk/p-ann").text
+    assert "Khách A" in text and not any(x in text for x in ("Khách B", "p-bob", "***002", "so-tong"))
+    assert "so-tong" not in world(OWNER, "/api/desk/p-bob").text
+
+
+def test_desk_notes_are_kept_per_viewer(world):
+    let_in(world, ANN, "p-ann")
+    note = {"key": "fvn.goals.v1", "value": '[{"g":"nhà"}]'}
+    assert world(ANN, "/api/desk/p-ann/notes", "POST", json=note).status_code == 200
+    assert world(ANN, "/api/desk/p-ann").json()["notes"] == {note["key"]: note["value"]}
+    assert world(OWNER, "/api/desk/p-ann").json()["notes"] == {}
+    assert world(ANN, "/api/desk/p-ann/notes", "POST", json={"key": "fvn.portfolios.v1", "value": "{}"}).status_code == 400
+
+
+def test_desk_serves_only_listed_website_files(world):
+    for path in ("server/ips.py", "app/core/../../server/ips.py", "data/snapshot.json", "%2e%2e/%2e%2e/.env"):
+        assert world.client.get("/desk/" + path).status_code == 404, path
+
+
 def test_every_route_is_closed_unless_opened_on_purpose(world):
     """Đường API mới mà quên phân quyền thì test này báo."""
     let_in(world, ANN, "p-ann")
     opened = {"/api/overview", "/api/outlook", "/api/symbols", "/api/symbol/{symbol}", "/api/chart/{symbol}", "/api/news", "/api/bulletin",
-              "/api/bulletin/{day}/html", "/api/portfolio/{pid}", "/api/me"}
+              "/api/bulletin/{day}/html", "/api/portfolio/{pid}", "/api/me", "/api/desk/{pid}", "/api/desk/{pid}/quotes", "/api/desk/{pid}/notes",
+              "/api/market/daily/{symbol}", "/api/market/valuation/{symbol}", "/api/market/macro/{series}", "/api/pulse",
+              "/api/signals", "/api/briefs", "/api/briefs/{bid}", "/api/ips-form", "/api/ips/{pid}"}
     seen = 0
     for route in world.client.app.routes:
         path = route.path
         if "/api/" not in path:
             continue
-        url = path.replace("{path:path}", "catalog").replace("{pid}", "p-ann").replace("{cid}", "x").replace("{gid}", "x").replace("{symbol}", "AAA").replace("{day}", "2026-12-23")
+        url = path.replace("{path:path}", "catalog").replace("{pid}", "p-ann").replace("{cid}", "x").replace("{gid}", "x").replace("{symbol}", "AAA").replace("{day}", "2026-12-23").replace("{series}", "cpi")
         for method in route.methods - {"HEAD"}:
             seen += 1
             assert world.client.request(method, url).status_code == 401, path
             assert world(ANN, url, method, token="9:fake").status_code == 401, path
             assert world(99, url, method).status_code == 403, path
-            if path not in opened:
+            if path not in opened or path == "/api/signals" and method == "POST":
                 assert world(ANN, url, method).status_code == 403, path
     assert seen > 20
 
@@ -134,6 +190,95 @@ def test_access_locks_when_book_id_points_to_someone_else(world):
     assert world(ANN, "/api/portfolio/p-ann").status_code == 403
 
 
+def test_new_book_shows_at_once_and_keeps_the_same_person(world):
+    let_in(world, ANN, "p-ann")
+    mine = world.book["portfolios"][0]
+    mine["name"], mine["assets"][0]["quantity"] = "KHACH A", 3000  # sổ mới gõ tên không dấu
+    assert world(ANN, "/api/portfolio/p-ann").json()["items"][0]["qty"] == 3000
+    del world.book["portfolios"][0]  # bán hết, sổ mới không còn tên
+    assert world(ANN, "/api/me").json()["portfolios"] == [] and world(ANN, "/api/portfolio/p-ann").status_code == 404
+
+
+def test_book_version_follows_the_website_store(tmp_path, monkeypatch):
+    import sqlite3
+    folder = tmp_path / f"data/nexus/{sources.TENANT}"
+    folder.mkdir(parents=True)
+    monkeypatch.setattr(sources, "FINCEPT", tmp_path)
+    monkeypatch.setattr(sources, "_db", lambda name: sqlite3.connect(tmp_path / name))
+    monkeypatch.setattr(sources, "_book", ("", {}))
+    db = sqlite3.connect(folder / "events.sqlite3")
+    db.execute("CREATE TABLE portfolio_outbox(seq INTEGER PRIMARY KEY, body)")
+    for n in (1, 2):
+        db.execute("INSERT INTO portfolio_outbox VALUES(?,?)", (n, json.dumps({"portfolios": [n]})))
+        db.commit()
+        assert (sources.book_version(), sources.portfolio_book()["portfolios"]) == (f"o{n}", [n])
+    db.close()
+
+
+def test_client_fills_ips_once_and_only_their_own(world):
+    let_in(world, ANN, "p-ann")
+    good = {"json": {"answers": {"goal": "a", "confirm": True}}}
+    assert world(ANN, "/api/ips-form").json()["questions"][0]["options"] == [["a", "An toàn"], ["b", "Tăng trưởng"]]  # không kèm điểm
+    assert world(ANN, "/api/ips/p-ann", "POST", json={"answers": {}}).status_code == 400 and not world.ips.store
+    assert world(ANN, "/api/ips/p-bob", "POST", **good).status_code == 404 and world(ANN, "/api/ips/p-bob").status_code == 404
+    assert world(ANN, "/api/ips/p-ann", "POST", **good).status_code == 200
+    assert world(ANN, "/api/me").json()["noIps"] == [] and world.bot.filled == ["p-ann"]
+    assert world(ANN, "/api/ips/p-ann", "POST", **good).status_code == 400
+    assert world(OWNER, "/api/ips/p-ann", "POST", **good).status_code == 200
+    assert world(ANN, "/api/ips-queue").status_code == 403
+
+
+def test_signals_start_fresh_and_reach_clients_only_when_shared(world, monkeypatch):
+    old = {"signalId": "cu", "symbol": "AAA", "publishedAt": "2026-10-23T09:00:00+07:00"}
+    monkeypatch.setattr(sources, "published_signals", lambda: [old])
+    monkeypatch.setattr(analytics, "track", lambda *a: {"state": "wait"})
+    let_in(world, ANN, "p-ann")
+    assert world(OWNER, "/api/signals").json()["items"] == []
+    new = {"symbol": "aaa", "side": "BUY", "entry": 12, "stop": 11, "target": 15}
+    for bad in ({"stop": 13}, {"symbol": "ZZZ"}, {"entry": 12000, "target": 15000}, {"side": "SELL"}):
+        assert world(OWNER, "/api/signals", "POST", json=new | bad).status_code == 400
+    sid = world(OWNER, "/api/signals", "POST", json=new).json()["items"][0]["signalId"]
+    assert world(ANN, "/api/signals").json()["items"] == []
+    world(OWNER, f"/api/signals/{sid}/share", "POST", json={"on": True})
+    assert [s["symbol"] for s in world(ANN, "/api/signals").json()["items"]] == ["AAA"]
+    world(OWNER, f"/api/signals/{sid}/remove", "POST")
+    assert world(OWNER, "/api/signals").json()["items"] == []
+
+
+def test_site_signals_posted_after_the_start_join_in(world, monkeypatch):
+    signals.active()
+    later = sources.now().replace(year=2099).isoformat()
+    monkeypatch.setattr(sources, "published_signals", lambda: [{"signalId": "web", "symbol": "AAA", "publishedAt": later}])
+    assert [(s["signalId"], s["from"], s["shared"]) for s in signals.active()] == [("web", "website", False)]
+
+
+def test_briefs_keep_client_parts_for_the_owner(world):
+    let_in(world, ANN, "p-ann")
+    base = {"day": "2026-12-24", "at": "2026-12-24T11:40:00+07:00", "title": "B", "lead": "l", "blocks": [], "private": [{"t": "calls", "x": "Khách B"}], "trouble": ["x"], "called": ["p-bob"], "total": 1}
+    for kind in ("morning", "noon"):
+        briefs.save(base | {"id": f"2026-12-24-{kind}", "kind": kind, "public": kind != "morning"})
+    assert [b["kind"] for b in world(ANN, "/api/briefs").json()] == ["noon"]
+    assert world(ANN, "/api/briefs/2026-12-24-morning").status_code == 400
+    text = world(ANN, "/api/briefs/2026-12-24-noon").text
+    assert not any(x in text for x in ("private", "called", "Khách B", "p-bob"))
+    assert "Khách B" in world(OWNER, "/api/briefs/2026-12-24-morning").text
+
+
+def test_brief_drops_sentences_with_numbers_not_in_the_data(monkeypatch):
+    news = [{"kind": "k", "site": "S", "at": "2026-12-24T08:00+07:00", "title": "Tin A", "summary": "tăng 5%", "url": "https://a.vn", "tickers": []}]
+    monkeypatch.setattr(briefs, "claude", lambda *a: {"lead": "VN-Index tăng 9,99%", "points": ["Tăng 1,20%", "Tăng 7,77%"], "watch": "sai kiểu",
+                        "news": [{"ref": [1], "title": "A", "text": "tăng 5%", "why": "", "topic": "macro"}, {"ref": [9], "title": "bịa", "text": "", "why": ""}, {"ref": [1], "title": "A", "text": "tăng 6%", "why": ""}]})
+    got = briefs.story("VN-Index +1,20%", news, "", 5)
+    assert got["lead"] == "" and got["points"] == ["Tăng 1,20%"] and got["watch"] == [] and [n["text"] for n in got["news"]] == ["tăng 5%"]
+
+
+def test_clock_runs_each_brief_once_on_trading_days(world):
+    clock, day = briefs.Clock(print), sources.now().replace(year=2026, month=12, day=24, hour=8, minute=21)
+    assert clock.due(day) == "morning" and clock.due(day) is None  # vừa thử xong, chưa tới lượt thử lại
+    assert clock.due(day.replace(hour=11, minute=36)) == "noon"
+    assert briefs.Clock(print).due(day.replace(day=26)) is None and briefs.Clock(print).due(day.replace(hour=7)) is None
+
+
 def test_cost_entered_in_dong_is_rescaled(world):
     item = world(OWNER, "/api/portfolio/p-bob").json()["items"][0]
     assert item["cost"] == 8 and item["fixed"] and item["pnl"] == pytest.approx(500 * (12 - 8) / 1e6)
@@ -147,6 +292,10 @@ def test_track_never_fills_on_publish_day_and_counts_stop_first():
     bars += [bar("2026-01-06", 10.5, 9.9, 10.2), bar("2026-01-07", 13, 8, 11)]
     done = analytics.track(signal, bars, date(2026, 1, 8))
     assert (done["state"], done["ret"]) == ("stop", -10)
+
+
+def test_city_name_is_not_a_ticker():
+    assert sources.tickers("TP.HCM đêm Noel, TP HCM mưa", {"HCM"}) == [] and sources.tickers("Mua HCM, FRT", {"HCM", "FRT"}) == ["HCM", "FRT"]
 
 
 def test_chat_steps_are_readable():
@@ -181,6 +330,9 @@ def test_bot_lets_client_in_without_leaking_client_data(world):
     sent = [d for m, d in bot.bot.out if m == "send"]
     assert [d["chat"] for d in sent] == [ANN, ANN, OWNER, ANN, ANN, OWNER]
     assert all(d["markup"] for d in sent)  # thiếu markup thì Bot.send gắn bàn phím của app vàng
+    bot.brief_ready({"id": "2026-12-24-noon", "title": "Bản tin trưa", "day": "2026-12-24", "public": True, "lead": "Khách A"})
+    bot.brief_ready({"id": "2026-12-24-morning", "title": "Bản tin sáng", "day": "2026-12-24", "public": False, "lead": "Khách A"})
+    assert [d["chat"] for m, d in bot.bot.out if m == "send"][6:] == [OWNER, ANN, OWNER]
     everything = json.dumps(bot.bot.out, ensure_ascii=False)
     assert not [x for x in ("Khách A", "***001", "p-ann", "5 tỷ") if x in everything]
     assert "https://x.test/?k=KEY&access=1" in everything and "https://x.test/?k=KEY&chat=c1" in everything
@@ -227,3 +379,20 @@ def test_data_never_leaves_unsealed_and_replay_fails(box):
     assert box.post("/box", content=packet[:-1] + bytes([packet[-1] ^ 1])).status_code == 409
     iv, packet = box.wrap(99, "/api/portfolios")
     assert box.read(iv, box.post("/box", content=packet))[0] == 403
+
+
+def test_desk_history_uses_store_only_when_it_agrees_with_reference(monkeypatch, tmp_path):
+    import sqlite3
+    t0 = 1766361600  # 22/12/2025, 0 giờ UTC
+    index = {"t": [t0, t0 + 86400], "c": [1, 1]}
+    q = quote("AAA", 12, 11)
+    monkeypatch.setattr(sources, "quotes", lambda: {"at": sources.now().isoformat(), "rows": {"AAA": q}})
+    monkeypatch.setattr(desk, "daily", lambda s: index)
+    path = tmp_path / "eod.sqlite3"
+    with sqlite3.connect(path) as db:
+        db.execute("CREATE TABLE bars(symbol,d,close)")
+        db.executemany("INSERT INTO bars VALUES('AAA',?,?)", [(20251222, 11), (20251223, 11.7)])
+    monkeypatch.setattr(sources, "_db", lambda _: sqlite3.connect(path))
+    assert desk._stored("AAA")["c"] == [11, 12] and desk._stored("AAA")["t"] == index["t"]
+    q["ref"] = 10  # vừa chốt quyền: tham chiếu thấp hơn giá phiên trước trong kho
+    assert desk._stored("AAA") is None

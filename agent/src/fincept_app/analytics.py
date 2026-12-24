@@ -8,6 +8,8 @@ from datetime import date
 import numpy as np
 import pandas as pd
 
+from src.fincept_app import desk
+from src.fincept_app import signals as board
 from src.fincept_app import sources as src
 
 RF = 0.045  # lãi suất phi rủi ro, cùng giá trị với website Fincept
@@ -102,8 +104,11 @@ def symbol_page(symbol: str) -> dict:
     out = {"at": pack["at"], "quote": q, "sector": src.sectors().get(symbol, "")}
     stock = q["t"] == "STOCK"
     if stock:
-        out["pe"] = _clean(q["c"] / q["eps"], 1) if q["eps"] > 0 else None
-        out["pb"] = _clean(q["c"] / q["bv"], 2) if q["bv"] > 0 else None
+        try:
+            v = desk.valuation(symbol)
+            out |= {"pe": _clean(v["metrics"]["pe"], 1), "pb": _clean(v["metrics"]["pb"], 2), "ratioDate": v["asOf"]}
+        except src.SourceError:
+            out |= {"pe": None, "pb": None}
     try:
         bars = src.daily(symbol)
     except src.SourceError as exc:
@@ -122,7 +127,7 @@ def symbol_page(symbol: str) -> dict:
     try:
         held = [a["quantity"] for p in src.portfolio_book()["portfolios"] for a in p["assets"] if a["symbol"] == symbol and a["quantity"] > 0]
         out["held"] = {"clients": len(held), "qty": sum(held), "value": round(sum(held) * q["c"] / 1e6, 3)}
-        out["signals"] = [s for s in src.published_signals() if s["symbol"] == symbol]
+        out["signals"] = [s for s in board.active() if s["symbol"] == symbol]
     except src.SourceError:
         pass
     return out
@@ -130,27 +135,25 @@ def symbol_page(symbol: str) -> dict:
 
 # ---------- danh mục ----------
 
-def _holdings(portfolio: dict, rows: dict) -> list[dict]:
-    """Giá trị tính bằng tỷ đồng; giá và giá vốn là nghìn đồng một cổ phiếu."""
-    out = []
+def holdings(portfolio: dict, rows: dict) -> list[dict]:
+    """Giá trị tính bằng tỷ đồng; giá và giá vốn là nghìn đồng một cổ phiếu. Cách tính theo `buildSummary` của website (portfolio.js)."""
+    out, excel = [], (portfolio.get("source") or {}).get("kind") == "daily-excel"
     for a in portfolio["assets"]:
         q, qty, cost = rows.get(a["symbol"]), a.get("quantity") or 0, a.get("avgCost") or 0
         if qty <= 0:
             continue
-        price, fixed = q["c"] if q else 0, False
-        if price and (a.get("marketPriceAtImport") or 0) / price > 300:
-            # Dòng nhập bằng đồng thay vì nghìn đồng: giá nhập của sổ lệch giá DataPro cỡ 1000 lần (ATA, đo 23/12/2026).
-            cost, fixed = cost / 1000, True
+        fixed = excel and cost >= 1000  # sổ Excel ghi giá vốn bằng đồng ở vài dòng
+        cost = cost / 1000 if fixed else cost
+        price, pct = (q["c"], round(q["pct"], 2)) if q else (0, 0)
         value = qty * price / 1e6
-        out.append({"s": a["symbol"], "qty": qty, "cost": cost, "price": price, "pct": q["pct"] if q else None, "value": value,
-                    "day": qty * q["chg"] / 1e6 if q else 0, "pnl": value - qty * cost / 1e6 if q and cost > 0 else None, "fixed": fixed})
+        out.append({"s": a["symbol"], "qty": qty, "cost": cost, "price": price, "pct": pct if q else None, "value": value,
+                    "day": value * pct / 100, "pnl": value - qty * cost / 1e6, "fixed": fixed, "sector": a.get("sector") or ""})
     return sorted(out, key=lambda x: -x["value"])
 
 
-def _totals(items: list[dict]) -> dict:
-    value, day = sum(x["value"] for x in items), sum(x["day"] for x in items)
-    costed = [x for x in items if x["pnl"] is not None]
-    pnl, spent = sum(x["pnl"] for x in costed), sum(x["value"] - x["pnl"] for x in costed)
+def totals(items: list[dict]) -> dict:
+    value, day, pnl = (sum(x[k] for x in items) for k in ("value", "day", "pnl"))
+    spent = value - pnl
     return {"value": value, "day": day, "dayPct": day / (value - day) * 100 if value - day > 0 else 0,
             "pnl": pnl, "pnlPct": pnl / spent * 100 if spent > 0 else None}
 
@@ -158,26 +161,27 @@ def _totals(items: list[dict]) -> dict:
 def _quality(items: list[dict]) -> dict:
     """Chỗ số liệu của sổ đáng ngờ, để màn hình nói ra thay vì giấu trong tổng lãi lỗ."""
     return {"fixed": sorted({x["s"] for x in items if x["fixed"]}), "unpriced": sorted({x["s"] for x in items if not x["price"]}),
-            "odd": sum(x["price"] > 0 and x["cost"] > 3 * x["price"] for x in items)}
+            "odd": sum(x["price"] > 0 and x["cost"] > 3 * x["price"] for x in items),
+            "free": sorted({x["s"] for x in items if x["cost"] <= 0})}
 
 
 def portfolios() -> dict:
     book, pack, icb = src.portfolio_book(), src.quotes(), src.sectors()
     people, total, by_symbol, by_sector = [], [], {}, {}
     for p in book["portfolios"]:
-        items = _holdings(p, pack["rows"])
+        items = holdings(p, pack["rows"])
         total += items
-        people.append({"id": p["id"], "name": p["name"], "owner": p.get("owner") or "", "n": len(items), "symbols": [x["s"] for x in items], **_totals(items)})
+        people.append({"id": p["id"], "name": p["name"], "owner": p.get("owner") or "", "n": len(items), "symbols": [x["s"] for x in items], **totals(items)})
         for x in items:
             agg = by_symbol.setdefault(x["s"], {"s": x["s"], "value": 0, "clients": 0, "pct": x["pct"], "day": 0})
             agg["value"] += x["value"]
             agg["day"] += x["day"]
             agg["clients"] += 1
-            name = icb.get(x["s"], "Khác")
+            name = x["sector"].capitalize() or icb.get(x["s"], "Khác")
             by_sector[name] = by_sector.get(name, 0) + x["value"]
     people.sort(key=lambda p: -p["value"])
     info = book.get("import") or {}
-    return {"at": pack["at"], "bookDate": info.get("bookDate"), "total": _totals(total) | {"clients": sum(p["n"] > 0 for p in people)},
+    return {"at": pack["at"], "bookDate": info.get("bookDate"), "total": totals(total) | {"clients": sum(p["n"] > 0 for p in people)},
             "people": people, "symbols": sorted(by_symbol.values(), key=lambda x: -x["value"])[:20],
             "sectors": sorted(({"name": k, "value": v} for k, v in by_sector.items()), key=lambda x: -x["value"])[:8],
             **_quality(total)}
@@ -191,7 +195,7 @@ def risk(value: pd.Series, index: pd.Series) -> dict:
     beta = both["p"].cov(both["m"]) / both["m"].var() if len(both) > 30 and both["m"].var() else None
     return {"vol": _clean(vol * math.sqrt(YEAR) * 100, 1), "sharpe": _clean((r.mean() - RF / YEAR) / vol * math.sqrt(YEAR)) if vol else None,
             "beta": _clean(beta), "maxdd": _clean((value / value.cummax() - 1).min() * 100, 1),
-            "var95": _clean(-tail[int(len(tail) * .05)] * 100, 2) if len(tail) >= 60 else None, "sessions": len(r)}
+            "var95": _clean(-np.percentile(tail, 5) * 100, 2) if len(tail) >= 60 else None, "sessions": len(r)}
 
 
 def portfolio(pid: str) -> dict:
@@ -199,10 +203,11 @@ def portfolio(pid: str) -> dict:
     p = next((p for p in book["portfolios"] if p["id"] == pid), None)
     if not p:
         raise src.SourceError("Không thấy danh mục này")
-    items = _holdings(p, pack["rows"])
-    tot = _totals(items)
+    items = holdings(p, pack["rows"])
+    tot = totals(items)
     for x in items:
-        x["weight"], x["sector"] = x["value"] / tot["value"] * 100 if tot["value"] else 0, icb.get(x["s"], "Khác")
+        x["weight"] = x["value"] / tot["value"] * 100 if tot["value"] else 0
+        x["sector"] = x["sector"].capitalize() or icb.get(x["s"], "Khác")
     groups: dict[str, float] = {}
     for x in items:
         groups[x["sector"]] = groups.get(x["sector"], 0) + x["weight"]
@@ -218,6 +223,7 @@ def portfolio(pid: str) -> dict:
 
 def _history(items: list[dict], rows: dict) -> dict:
     """Giữ nguyên số cổ phiếu hiện tại rồi nhìn lại một năm. Mã thiếu lịch sử thì bỏ khỏi chuỗi và nêu tên."""
+    items = [x for x in items if x["price"]]  # mã đã hết giá không nằm trong tổng thì cũng không nằm trong lịch sử, như website
     days, data = src.eod([x["s"] for x in items], 252)
     prices = pd.DataFrame({s: {d: v[0] for d, v in bars.items()} for s, bars in data.items()}).reindex(days).ffill()
     for s in prices:
@@ -277,12 +283,12 @@ def track(signal: dict, bars: list[dict], today: date) -> dict:
     return out
 
 
-def signals() -> dict:
+def signals(shared_only: bool = False) -> dict:
     pack = src.quotes()
     out, errors = [], []
-    for s in src.published_signals():
+    for s in board.active(shared_only):
         row = {k: s.get(k) for k in ("signalId", "symbol", "side", "entry", "stop", "target", "riskReward", "thesis", "windowStart", "windowEnd",
-                                     "windowNote", "publishedAt")}
+                                     "windowNote", "publishedAt", "shared", "from")}
         q = pack["rows"].get(s["symbol"])
         row |= {"price": q["c"] if q else None, "pct": q["pct"] if q else None}
         try:

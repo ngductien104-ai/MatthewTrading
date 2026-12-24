@@ -11,6 +11,7 @@ import json
 import secrets
 import threading
 import time
+import unicodedata
 from pathlib import Path
 
 from src.fincept_app import sources
@@ -26,6 +27,15 @@ def tg_user(user: dict) -> str:
 
 def _hash(code: str) -> str:
     return hashlib.sha256(code.encode()).hexdigest()
+
+
+def _plain(text: str) -> str:
+    return " ".join("".join(c for c in unicodedata.normalize("NFD", text.lower().replace("đ", "d")) if not unicodedata.combining(c)).split())
+
+
+def _same(grant: dict, person: dict) -> bool:
+    """Cùng một người: trùng số tài khoản và trùng tên. Tên chỉ khác dấu hay hoa thường vẫn tính là trùng, vì sổ mới có thể gõ khác."""
+    return grant["account"].strip() == person["account"].strip() and _plain(grant["name"]) == _plain(person["name"])
 
 
 class Access:
@@ -92,11 +102,19 @@ class Access:
 
     def allowed(self, tg: int) -> list[str]:
         """Danh mục khách được xem. Sổ nhập lại mà mã danh mục trỏ sang người khác thì khoá, không đoán."""
-        mine = [g for g in self.data["grants"] if g["tg"] == tg and g["status"] == "active"]
+        mine = self._active(tg)
         if not mine:
             return []
         book = self._book()
-        return [g["pid"] for g in mine if book.get(g["pid"]) == {"name": g["name"], "account": g["account"]}]
+        return [g["pid"] for g in mine if g["pid"] in book and _same(g, book[g["pid"]])]
+
+    def _active(self, tg: int) -> list[dict]:
+        return [g for g in self.data["grants"] if g["tg"] == tg and g["status"] == "active"]
+
+    def enters(self, tg: int) -> bool:
+        """Được vào app. Khách bán hết nên vắng mặt trong sổ mới thì vẫn vào, chỉ không có danh mục nào để xem."""
+        book = self._book()
+        return any(g["pid"] not in book or _same(g, book[g["pid"]]) for g in self._active(tg))
 
     def touch(self, tg: int) -> None:
         with self.lock:

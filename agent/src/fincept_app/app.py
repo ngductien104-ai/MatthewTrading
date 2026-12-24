@@ -1,6 +1,6 @@
 """Máy chủ FinceptTerminal: API cho Mini App, cầu sang QuantTrading, bot Telegram và đường hầm HTTPS.
 
-Quyền: chủ app xem tất cả. Khách đã được duyệt chỉ xem thị trường, tin tức và danh mục của chính họ. Một đường API mới
+Quyền: chủ app xem tất cả. Khách đã được duyệt chỉ xem thị trường, tin tức, bản tin chung, khuyến nghị được bật cho khách, danh mục và IPS của chính họ. Một đường API mới
 mặc định chỉ dành cho chủ app (`guard`); muốn mở cho khách phải ghi rõ `member`. Mọi số liệu ra Internet đều qua lớp mã hoá `seal.py`.
 
 Chạy: python -m src.fincept_app.app   (hoặc bấm đúp FinceptTerminal.bat)
@@ -26,7 +26,8 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from src.fincept_app import analytics, sources
+from src.fincept_app import analytics, briefs, desk, ips, sources
+from src.fincept_app import signals as board
 from src.fincept_app.access import Access, tg_user
 from src.fincept_app.chat import Chats
 from src.fincept_app.seal import Sealed
@@ -38,8 +39,33 @@ from src.quant_app.runner import MAX_FILE_BYTES, BadRequest
 PORT = 8830
 STATIC = Path(__file__).parent / "static"
 CSP = ("default-src 'none'; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-       "font-src https://fonts.gstatic.com; connect-src 'self'; img-src 'self' data:; frame-src 'self'; base-uri 'none'; form-action 'none'; "
+       "font-src 'self' https://fonts.gstatic.com; connect-src 'self'; img-src 'self' data:; frame-src 'self'; base-uri 'none'; form-action 'none'; "
        "frame-ancestors 'self' https://web.telegram.org https://*.telegram.org")
+
+
+class Note(BaseModel):
+    key: str
+    value: str
+
+
+class Signal(BaseModel):
+    symbol: str
+    side: str
+    entry: float
+    stop: float
+    target: float
+    thesis: str = ""
+    start: str = ""
+    end: str = ""
+    shared: bool = False
+
+
+class Shared(BaseModel):
+    on: bool
+
+
+class Answers(BaseModel):
+    answers: dict[str, str | bool]
 
 
 class Ask(BaseModel):
@@ -56,7 +82,7 @@ def signed(token: str, owner: int) -> str:
     return urlencode(fields | {"hash": auth.sign(fields, token)})
 
 
-def create_app(chats: Chats, access: Access, token: str, owner: int, quant_token: str = "", telegram=None) -> FastAPI:
+def create_app(chats: Chats, access: Access, token: str, owner: int, quant_token: str = "", telegram=None, clock: briefs.Clock | None = None) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
     def who(authorization: str = Header("")) -> int:
@@ -64,7 +90,7 @@ def create_app(chats: Chats, access: Access, token: str, owner: int, quant_token
         uid = auth.user_id(authorization.removeprefix("tma "), token)
         if uid is None:
             raise HTTPException(401, "Phiên đã hết hạn. Hãy đóng app rồi mở lại từ bot Telegram")
-        if uid != owner and not access.allowed(uid):
+        if uid != owner and not access.enters(uid):
             raise HTTPException(403, "Tài khoản Telegram này chưa được cấp quyền. Hãy dùng link mời do chuyên viên tư vấn gửi")
         return uid
 
@@ -102,6 +128,19 @@ def create_app(chats: Chats, access: Access, token: str, owner: int, quant_token
         page = (quant.STATIC / "index.html").read_text("utf-8")
         page = page.replace("https://telegram.org/js/telegram-web-app.js", "/static/quant-shim.js")
         return HTMLResponse(page.replace("</head>", '<link rel="stylesheet" href="/static/quant.css">\n</head>'))
+
+    @app.get("/desk/")
+    def desk_page():
+        """Bàn Portfolio: khung trống, chưa có số nào của khách."""
+        return FileResponse(STATIC / "desk.html")
+
+    @app.get("/desk/{path:path}")
+    def desk_file(path: str):
+        """Mã nguồn màn hình của website, đúng các file trong danh sách của `desk.FILES`."""
+        found = desk.site_file(path)
+        if not found or not found[0].exists():
+            raise HTTPException(404, "Không có file này")
+        return FileResponse(found[0], media_type=found[1])
 
     app.mount("/quant/static", StaticFiles(directory=quant.STATIC))
     app.mount("/static", StaticFiles(directory=STATIC))
@@ -162,6 +201,42 @@ def create_app(chats: Chats, access: Access, token: str, owner: int, quant_token
             raise HTTPException(404, "Không thấy danh mục này")
         return analytics.portfolio(pid)
 
+    # ---------- bàn Portfolio của website ----------
+
+    def own(pid: str, uid: int = Depends(who)) -> int:
+        """Người gọi được xem danh mục này."""
+        if uid != owner and pid not in access.allowed(uid):
+            raise HTTPException(404, "Không thấy danh mục này")
+        return uid
+
+    notes = desk.Notes(access.path.parent)
+
+    @app.get("/api/desk/{pid}")
+    def desk_bundle(pid: str, uid: int = Depends(own)):
+        return desk.bundle(pid) | {"notes": notes.read(uid, pid)}
+
+    @app.get("/api/desk/{pid}/quotes")
+    def desk_quotes(pid: str, uid: int = Depends(own)):
+        return desk.quotes(pid)
+
+    @app.post("/api/desk/{pid}/notes")
+    def desk_note(pid: str, note: Note, uid: int = Depends(own)):
+        if not notes.write(uid, pid, note.key, note.value):
+            raise HTTPException(400, "Không lưu được mục này")
+        return {"ok": True}
+
+    @app.get("/api/market/daily/{symbol}", dependencies=member)
+    def desk_daily(symbol: str):
+        return desk.daily(known(symbol))
+
+    @app.get("/api/market/valuation/{symbol}", dependencies=member)
+    def desk_valuation(symbol: str):
+        return desk.valuation(known(symbol))
+
+    @app.get("/api/market/macro/{series}", dependencies=member)
+    def desk_macro(series: str):
+        return desk.macro(series)
+
     # ---------- quyền xem ----------
 
     @app.get("/api/me")
@@ -169,7 +244,52 @@ def create_app(chats: Chats, access: Access, token: str, owner: int, quant_token
         if uid == owner:
             return {"role": "master", "pending": sum(g["status"] == "pending" for g in access.grants())}
         access.touch(uid)
-        return {"role": "client", "portfolios": access.allowed(uid)}
+        mine, filled = access.allowed(uid), ips.profiles()
+        return {"role": "client", "portfolios": mine, "noIps": [p for p in mine if p not in filled]}
+
+    @app.get("/api/pulse")
+    def pulse(uid: int = Depends(who)):
+        """App hỏi mỗi phút: có sổ mới, tín hiệu mới hay bản tin mới không."""
+        last = briefs.listing(uid == owner)[:1]
+        return {"book": sources.book_version(), "signals": [s["signalId"] for s in board.active(uid != owner)], "brief": last[0]["id"] + last[0]["at"] if last else ""}
+
+    # ---------- IPS: khách chỉ chạm được hồ sơ của mình, hàng đợi chung chỉ dành cho chủ app ----------
+
+    @app.get("/api/ips-form", dependencies=member)
+    def ips_form():
+        return ips.form()
+
+    @app.get("/api/ips-queue", dependencies=guard)
+    def ips_queue():
+        return ips.queue()
+
+    @app.get("/api/ips/{pid}")
+    def ips_view(pid: str, uid: int = Depends(own)):
+        return ips.view(pid, uid == owner)
+
+    @app.post("/api/ips/{pid}")
+    def ips_submit(pid: str, body: Answers, uid: int = Depends(own)):
+        ips.submit(pid, body.answers, "chủ app" if uid == owner else "khách qua mini app", uid == owner)
+        if uid != owner and telegram:
+            telegram.ips_filled(pid)
+        return ips.view(pid, uid == owner)
+
+    # ---------- bản tin ----------
+
+    @app.get("/api/briefs")
+    def list_briefs(uid: int = Depends(who)):
+        return briefs.listing(uid == owner)
+
+    @app.get("/api/briefs/{bid}")
+    def read_brief(bid: str, uid: int = Depends(who)):
+        return briefs.read(bid, uid == owner)
+
+    @app.post("/api/briefs/{kind}/make", dependencies=guard)
+    def make_brief(kind: str):
+        if kind not in briefs.KINDS or not clock:
+            raise BadRequest("Không có loại bản tin này")
+        threading.Thread(target=clock.run, args=(kind, False), daemon=True).start()
+        return {}
 
     @app.get("/api/access", dependencies=guard)
     def list_access():
@@ -196,8 +316,23 @@ def create_app(chats: Chats, access: Access, token: str, owner: int, quant_token
             telegram.hide_menu(grant["tg"])
         return access.grants()
 
-    @app.get("/api/signals", dependencies=guard)
-    def signals():
+    @app.get("/api/signals")
+    def signals(uid: int = Depends(who)):
+        return analytics.signals(shared_only=uid != owner)
+
+    @app.post("/api/signals", dependencies=guard)
+    def post_signal(b: Signal):
+        board.post(b.symbol, b.side, b.entry, b.stop, b.target, b.thesis, b.start, b.end, b.shared)
+        return analytics.signals()
+
+    @app.post("/api/signals/{sid}/share", dependencies=guard)
+    def share_signal(sid: str, body: Shared):
+        board.share(sid, body.on)
+        return analytics.signals()
+
+    @app.post("/api/signals/{sid}/remove", dependencies=guard)
+    def remove_signal(sid: str):
+        board.remove(sid)
         return analytics.signals()
 
     @app.get("/api/scan", dependencies=guard)
@@ -330,6 +465,22 @@ class Telegram(quant.Telegram):
             return self.tell(uid, "Bấm nút bên dưới để xem danh mục của anh/chị.", markup=self.button("Mở danh mục"))
         self.tell(uid, "Đây là app riêng, cần link mời của chuyên viên tư vấn để sử dụng.")
 
+    def notify(self, uid: int, text: str, label: str, query: str) -> None:
+        try:
+            self.bot.send(uid, text, markup=self.button(label, query), attempts=2)
+        except TelegramError as exc:
+            print("Không gửi được thông báo:", exc, flush=True)
+
+    def ips_filled(self, pid: str) -> None:
+        self.notify(self.owner, "📋 Có khách vừa gửi IPS. Mở app để xem hồ sơ rủi ro.", "Xem hồ sơ", "&ips=" + pid)
+
+    def brief_ready(self, brief: dict) -> None:
+        """Chỉ báo là đã có; nội dung đọc trong app. Bản tin sáng chỉ báo cho chủ app."""
+        text = f"📰 {brief['title']} {brief['day'][8:]}/{brief['day'][5:7]} đã có."
+        people = {g["tg"] for g in self.access.grants() if g["status"] == "active"} if brief["public"] else set()
+        for uid in [self.owner, *(u for u in people if self.access.enters(u))]:
+            self.notify(uid, text, "Đọc bản tin", "&brief=" + brief["id"])
+
     def answered(self, chat: dict, reply: dict) -> None:
         """Tin nhắn bot nằm lại trên máy chủ Telegram, nên không trích câu hỏi hay câu trả lời: trong đó có thể có dữ liệu khách."""
         text = "💬 Claude đã trả lời xong. Mở app để đọc." if reply["status"] == "done" else "⚠️ Claude chưa trả lời được. Mở app để xem lý do."
@@ -341,7 +492,7 @@ class Telegram(quant.Telegram):
 
 def warm() -> None:
     """Nạp sẵn các màn hình nặng để lần mở đầu không phải đợi."""
-    for name, load in (("bảng giá", analytics.overview), ("tin tức", sources.news), ("khuyến nghị", analytics.signals), ("quét kỹ thuật", analytics.scan)):
+    for name, load in (("cảnh báo IPS", ips.checks), ("bảng giá", analytics.overview), ("tin tức", sources.news), ("khuyến nghị", analytics.signals), ("quét kỹ thuật", analytics.scan)):
         try:
             load()
         except Exception as exc:
@@ -364,7 +515,8 @@ def main() -> None:
     access = Access()
     telegram = Telegram(token, int(owner), access)
     chats = Chats(on_finish=telegram.answered)
-    app = Sealed(create_app(chats, access, token, int(owner), os.getenv("QUANT_TELEGRAM_TOKEN", "").strip(), telegram))
+    clock = briefs.Clock(telegram.brief_ready)
+    app = Sealed(create_app(chats, access, token, int(owner), os.getenv("QUANT_TELEGRAM_TOKEN", "").strip(), telegram, clock))
     telegram.key = app.key
     fixed = os.getenv("FINCEPT_PUBLIC_URL", "").strip().rstrip("/")
     if fixed:
@@ -373,6 +525,7 @@ def main() -> None:
         threading.Thread(target=quant.tunnel, args=(telegram.set_url, sources.DATA / "tunnel.log", PORT), daemon=True).start()
     threading.Thread(target=telegram.poll, daemon=True).start()
     threading.Thread(target=warm, daemon=True).start()
+    threading.Thread(target=clock.forever, daemon=True).start()
     try:
         uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning")
     finally:

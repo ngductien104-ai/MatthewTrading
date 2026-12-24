@@ -30,10 +30,11 @@ TENANT = "tenant-fincept"
 DATAPRO = os.getenv("DATAPRO_URL", "http://localhost:6789")
 VN = timezone(timedelta(hours=7))
 INDICES = {"VNINDEX": "VN-Index", "VN30INDEX": "VN30", "HNXINDEX": "HNX-Index", "UPCOMINDEX": "UPCoM", "VN30F1M": "VN30F1M"}
-SECTORS = {"0500": "Dầu khí", "1300": "Hoá chất", "1700": "Tài nguyên", "2300": "Xây dựng & VLXD", "2700": "Hàng & DV công nghiệp",
-           "3300": "Ô tô & phụ tùng", "3500": "Thực phẩm & đồ uống", "3700": "Hàng cá nhân & gia dụng", "4500": "Y tế", "5300": "Bán lẻ",
-           "5500": "Truyền thông", "5700": "Du lịch & giải trí", "6500": "Viễn thông", "7500": "Điện, nước & khí", "8300": "Ngân hàng",
-           "8500": "Bảo hiểm", "8600": "Bất động sản", "8700": "Dịch vụ tài chính", "9500": "Công nghệ"}
+# Tên ICB cấp 2 đúng như website dùng: bảng hệ số vĩ mô của nó nhận ngành theo chữ trong tên.
+SECTORS = {"0500": "Dầu khí", "1300": "Hóa chất", "1700": "Tài nguyên Cơ bản", "2300": "Xây dựng và Vật liệu", "2700": "Hàng & Dịch vụ Công nghiệp",
+           "3300": "Ô tô và phụ tùng", "3500": "Thực phẩm và đồ uống", "3700": "Hàng cá nhân & Gia dụng", "4500": "Y tế", "5300": "Bán lẻ",
+           "5500": "Truyền thông", "5700": "Du lịch và Giải trí", "6500": "Viễn thông", "7500": "Điện, nước & xăng dầu khí đốt", "8300": "Ngân hàng",
+           "8500": "Bảo hiểm", "8600": "Bất động sản", "8700": "Dịch vụ tài chính", "9500": "Công nghệ Thông tin"}
 WORLD = {"Chỉ số thế giới": {"G-SPX": "S&P 500", "G-IXIC": "Nasdaq", "G-DJI": "Dow Jones", "G-N225": "Nikkei 225", "G-HSI": "Hang Seng",
                              "G-SSEC": "Shanghai", "G-KS11": "KOSPI", "G-GDAXI": "DAX", "G-FTSE": "FTSE 100"},
          "Hàng hoá": {"G-XAUUSD": "Vàng", "G-XAGUSD": "Bạc", "G-OIL": "Dầu WTI", "G-BOIL": "Dầu Brent", "G-GAS": "Khí tự nhiên",
@@ -207,21 +208,36 @@ def _db(rel: str) -> sqlite3.Connection:
     return sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True, timeout=10)
 
 
+def book_version() -> str:
+    """Đổi ngay khi website ghi sổ mới (nhập Excel, sửa danh mục)."""
+    try:
+        with closing(_db(f"data/nexus/{TENANT}/events.sqlite3")) as db:
+            if seq := db.execute("SELECT MAX(seq) FROM portfolio_outbox").fetchone()[0]:
+                return f"o{seq}"
+    except (SourceError, sqlite3.Error):
+        pass
+    path = FINCEPT / f"data/tenants/{TENANT}/portfolio-store.json"
+    if not path.exists():
+        raise SourceError("Không thấy sổ Portfolio của website Fincept")
+    return f"f{path.stat().st_mtime_ns}"
+
+
+_book: tuple[str, dict] = ("", {})
+
+
 def portfolio_book() -> dict:
-    """Sổ Portfolio của website: bản mới nhất trong outbox, không có thì file JSON."""
-    def load() -> dict:
-        try:
-            with closing(_db(f"data/nexus/{TENANT}/events.sqlite3")) as db:
-                row = db.execute("SELECT body FROM portfolio_outbox ORDER BY seq DESC LIMIT 1").fetchone()
-            if row:
-                return json.loads(row[0])
-        except (SourceError, sqlite3.Error):
-            pass
-        path = FINCEPT / f"data/tenants/{TENANT}/portfolio-store.json"
-        if not path.exists():
-            raise SourceError("Không thấy sổ Portfolio của website Fincept")
-        return json.loads(path.read_text("utf-8"))
-    return cache.get("book", 60, load)
+    """Sổ Portfolio của website, luôn là bản mới nhất: bản cuối trong outbox, không có thì file JSON."""
+    global _book
+    version = book_version()
+    if _book[0] == version:
+        return _book[1]
+    if version[0] == "o":
+        with closing(_db(f"data/nexus/{TENANT}/events.sqlite3")) as db:
+            book = json.loads(db.execute("SELECT body FROM portfolio_outbox WHERE seq=?", (int(version[1:]),)).fetchone()[0])
+    else:
+        book = json.loads((FINCEPT / f"data/tenants/{TENANT}/portfolio-store.json").read_text("utf-8"))
+    _book = (version, book)
+    return book
 
 
 def published_signals() -> list[dict]:
@@ -304,24 +320,37 @@ def eod(symbols: list[str], sessions: int = 260) -> tuple[list[int], dict[str, d
 
 KINDS = {"nganh": "Thị trường", "doanh_nghiep": "Doanh nghiệp", "vi_mo": "Vĩ mô"}
 # Viết hoa ba chữ nhưng trong tít báo hầu như không phải mã cổ phiếu.
-NOT_TICKERS = {"CEO", "GDP", "CPI", "USD", "FDI", "ETF", "FED", "WTO", "IMF", "VND", "EUR", "BOT", "ODA", "TNT", "NĐT", "USA", "TPP", "AFC", "PMI", "OTC"}
+NOT_TICKERS = {"CEO", "GDP", "CPI", "USD", "FDI", "ETF", "FED", "WTO", "IMF", "VND", "EUR", "BOT", "ODA", "TNT", "NĐT", "USA", "TPP", "AFC", "PMI", "OTC", "PCE"}
 
 
 def tickers(text: str, known: set[str]) -> list[str]:
+    text = re.sub(r"\bTP\.? ?HCM\b", "", text, flags=re.I)  # thành phố, không phải mã HCM
     return [t for t in dict.fromkeys(re.findall(r"(?<!\w)[A-Z][A-Z0-9]{2}(?!\w)", text)) if t in known and t not in NOT_TICKERS][:6]
+
+
+def site_feeds() -> dict[str, dict]:
+    """Các nguồn đang bật ở thẻ News của website: {địa chỉ: nguồn}."""
+    path = FINCEPT / f"data/news-bulletin/{TENANT}/feeds.json"
+    try:
+        rows = json.loads(path.read_text("utf-8"))["feeds"]
+    except (OSError, ValueError, KeyError):
+        return {}
+    return {f["url"]: f for f in rows if str(f.get("url", "")).startswith("https://")}
 
 
 def news() -> dict:
     def load() -> dict:
         from vndata import news as feeds
+        have = {f["url"] for f in feeds.VN_FEEDS.values()}
+        site = {url: f for url, f in site_feeds().items() if url not in have}
 
         def one(ident: str) -> tuple[list[dict], str]:
             try:
                 return feeds.rss([ident], hours=48, limit=40, timeout=12).to_dict("records"), ""
             except Exception as exc:
-                return [], f"{ident}: {type(exc).__name__}"
-        with ThreadPoolExecutor(5) as pool:
-            parts = list(pool.map(one, feeds.VN_FEEDS))
+                return [], site[ident]["name"] if ident in site else ident
+        with ThreadPoolExecutor(8) as pool:
+            parts = list(pool.map(one, [*feeds.VN_FEEDS, *site]))
         try:
             known = {s for s, q in quotes()["rows"].items() if q["t"] == "STOCK"}
         except SourceError:
@@ -331,6 +360,8 @@ def news() -> dict:
             if r["link"] in seen or not r["link"].startswith(("http://", "https://")):
                 continue
             seen.add(r["link"])
+            if f := site.get(r["feed"]):
+                r |= {"site": f["source"], "kind": {"ECO": "vi_mo", "EARN": "doanh_nghiep"}.get(f.get("category"), "nganh")}
             when = r["published_at"]
             ok = when is not None and when == when  # NaT không bằng chính nó
             items.append({"title": r["title"], "url": r["link"], "site": r["site"], "kind": KINDS.get(r["kind"], "Khác"),
@@ -340,4 +371,4 @@ def news() -> dict:
             raise SourceError("Không báo nào trả tin")
         items.sort(key=lambda x: x["at"], reverse=True)
         return {"at": now().isoformat(timespec="seconds"), "items": items, "failed": [e for _, e in parts if e]}
-    return cache.get("news", 240, load)
+    return cache.get("news", 60, load)  # app hỏi lại mỗi phút khi thẻ News đang mở
