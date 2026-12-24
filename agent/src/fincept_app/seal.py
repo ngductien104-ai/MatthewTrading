@@ -4,7 +4,9 @@ HTTPS qua Cloudflare được mở ra ở máy chủ của Cloudflare, nên ở 
 thêm một lần bên trong HTTPS: ECDH P-256, HKDF-SHA256, AES-256-GCM, mỗi chiều một khoá.
 
 Khoá công khai của máy chủ đi theo địa chỉ trong nút của bot (`?k=`), tức là qua Telegram, không lấy từ đường hầm: nếu
-lấy từ đường hầm thì bên đứng giữa đổi được khoá. Khoá riêng chỉ nằm trong bộ nhớ và thay mỗi lần app khởi động.
+lấy từ đường hầm thì bên đứng giữa đổi được khoá. Khoá riêng lưu trên máy (Windows mã hoá theo tài khoản người dùng) để nút trong
+tin nhắn cũ của bot vẫn mở được sau khi app khởi động lại. Mỗi lần chạy có một mã `boot`: lệnh ghi phải mang mã đó, nên gói ghi lại
+từ lần chạy trước gửi lại cũng vô hiệu.
 
 Gói đi: khoá công khai của app (65 byte), iv (12), dữ liệu mã hoá. Gói về: iv (12), dữ liệu mã hoá, gắn với iv của gói đi.
 Bên trong: độ dài phần đầu (4 byte), phần đầu JSON, thân.
@@ -15,7 +17,9 @@ from __future__ import annotations
 import base64
 import json
 import os
+import secrets
 from functools import lru_cache
+from pathlib import Path
 
 import httpx
 from cryptography.exceptions import InvalidTag
@@ -48,11 +52,25 @@ def keys(private, peer: bytes, client: bytes, server: bytes) -> tuple[AESGCM, AE
     return AESGCM(raw[:32]), AESGCM(raw[32:])
 
 
+def load_key(path: Path):
+    """Khoá riêng của máy này; chưa có hoặc không mở được thì tạo mới."""
+    import pywintypes
+    import win32crypt
+
+    form = (serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
+    try:
+        return serialization.load_der_private_key(win32crypt.CryptUnprotectData(path.read_bytes(), None, None, None, 0)[1], None)
+    except (FileNotFoundError, ValueError, pywintypes.error):
+        private = ec.generate_private_key(ec.SECP256R1())
+        path.write_bytes(win32crypt.CryptProtectData(private.private_bytes(*form), None, None, None, None, 0))
+        return private
+
+
 class Sealed:
     """Lớp ngoài cùng: trang tĩnh đi thẳng, mọi số liệu chỉ ra vào qua gói mã hoá ở `/box`."""
 
-    def __init__(self, app) -> None:
-        self.app, self.private = app, ec.generate_private_key(ec.SECP256R1())
+    def __init__(self, app, private=None) -> None:
+        self.app, self.private, self.boot = app, private or ec.generate_private_key(ec.SECP256R1()), secrets.token_hex(8)
         self.public = self.private.public_key().public_bytes(*RAW)
         self.key = base64.urlsafe_b64encode(self.public).rstrip(b"=").decode()
         self.inner = httpx.AsyncClient(transport=httpx.ASGITransport(app=app, raise_app_exceptions=False), base_url="http://app", timeout=120)
@@ -78,19 +96,24 @@ class Sealed:
         try:
             come, back = self.keys(client)
             head, body = unpack(come.decrypt(iv, sealed, None))
-            method, path, auth = head["method"], head["path"], str(head["auth"])
+            method, path, auth = str(head["method"]), str(head["path"]), str(head["auth"])
         except (InvalidTag, ValueError, KeyError, TypeError):
-            return JSONResponse({"detail": "App trên máy đã khởi động lại nên khoá đã đổi. Đóng cửa sổ này rồi mở lại bằng nút trong bot"}, 409)
+            return JSONResponse({"detail": "Nút này đã cũ. Đóng cửa sổ này rồi mở lại bằng nút ở góc trái ô nhập tin nhắn của bot, hoặc nhắn /start để có nút mới"}, 409)
         if method not in ("GET", "POST") or not path.startswith(("/api/", "/quant/api/")):
             return JSONResponse({"detail": "Không có đường dẫn này"}, 404)
+
+        def reply(status: int, kind: str = "", content: bytes = b"") -> Response:
+            new = os.urandom(12)
+            return Response(new + back.encrypt(new, pack({"status": status, "type": kind, "boot": self.boot}, content), iv), media_type="application/octet-stream",
+                            headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+
         if method == "POST":
+            if head.get("boot") != self.boot:
+                return reply(425)  # app trên điện thoại nhận mã mới rồi tự gửi lại
             if client + iv in self.used:
                 return JSONResponse({"detail": "Gói này đã được xử lý"}, 409)
             self.used.add(client + iv)
         res = await self.inner.request(method, path, content=body, headers={"Authorization": auth, "Content-Type": "application/json"})
-        if res.status_code in (401, 403):
-            self.used.discard(client + iv)  # người lạ không làm đầy được bộ nhớ
-        new = os.urandom(12)
-        reply = pack({"status": res.status_code, "type": res.headers.get("content-type", "")}, res.content)
-        return Response(new + back.encrypt(new, reply, iv), media_type="application/octet-stream",
-                        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+        if 400 <= res.status_code < 500:
+            self.used.discard(client + iv)  # bị từ chối thì chưa ghi gì, không cần nhớ: người lạ không làm đầy được bộ nhớ
+        return reply(res.status_code, res.headers.get("content-type", ""), res.content)

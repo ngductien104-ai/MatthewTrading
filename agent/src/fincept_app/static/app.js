@@ -70,9 +70,10 @@ const locked = (async () => {
   return {mine, go: await aes(bits.slice(0, 32), 'encrypt'), back: await aes(bits.slice(32), 'decrypt')};
 })();
 locked.catch(() => {}); // lỗi được báo ở lần gọi đầu tiên
-window.sealed = async (path, method, body) => {
+let boot = ''; // mã của lần chạy hiện tại trên máy chủ, đến cùng câu trả lời đầu tiên
+window.sealed = async (path, method, body, again) => {
   const {mine, go, back} = await locked, iv = crypto.getRandomValues(new Uint8Array(12));
-  const head = utf.encode(JSON.stringify({method, path, auth: 'tma ' + (tg?.initData || '')})), size = new Uint8Array(4);
+  const head = utf.encode(JSON.stringify({method, path, boot, auth: 'tma ' + (tg?.initData || '')})), size = new Uint8Array(4);
   new DataView(size.buffer).setUint32(0, head.length);
   const bytes = body == null ? new Uint8Array() : typeof body === 'string' ? utf.encode(body) : new Uint8Array(await body.arrayBuffer());
   const pack = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv}, go, join(size, head, bytes)));
@@ -84,7 +85,10 @@ window.sealed = async (path, method, body) => {
   const got = new Uint8Array(await res.arrayBuffer());
   const text = new Uint8Array(await crypto.subtle.decrypt({name: 'AES-GCM', iv: got.slice(0, 12), additionalData: iv}, back, got.slice(12)));
   const n = new DataView(text.buffer).getUint32(0);
-  return {...JSON.parse(new TextDecoder().decode(text.slice(4, 4 + n))), body: text.slice(4 + n)};
+  const top = JSON.parse(new TextDecoder().decode(text.slice(4, 4 + n)));
+  boot = top.boot;
+  if (top.status === 425 && !again) return sealed(path, method, body, true); // máy chủ vừa khởi động lại: gửi lại với mã mới
+  return {...top, body: text.slice(4 + n)};
 };
 async function api(path, body) {
   const res = await sealed('/api/' + path, body ? 'POST' : 'GET', body && JSON.stringify(body));

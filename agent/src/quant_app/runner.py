@@ -36,6 +36,12 @@ BLOCKED = ["Agent", "Bash(git commit:*)", "Bash(git push:*)", "PowerShell(git co
                                     "HyperFrames_by_HeyGen", "Claude_Docs")]
 
 
+# Agent đọc web nên có thể gặp chỉ thị giả: không cho mở file chứa token và khoá đăng nhập.
+SECRETS = [f"Read({p})" for p in ("**/.env", "**/.env.*", "**/.fincept_app/**", "~/.claude.json", "~/.claude/.credentials.json", "~/.ssh/**")]
+SECRETS += [f"{shell}({p})" for shell in ("Bash", "PowerShell") for p in ("* .env*", "*/.env*", "*\\.env*", "*'.env*", '*".env*', "*/.fincept_app*", "*.credentials.json*")]
+SETTINGS = {"disableAllHooks": True, "permissions": {"deny": SECRETS}}
+
+
 class BadRequest(ValueError):
     pass
 
@@ -471,7 +477,7 @@ class Engine:
         # Bỏ cấu hình cấp user để khỏi nạp plugin, hook: chúng tốn token mà agent không dùng.
         args = [shutil.which("claude") or "claude", "-p", "--model", MODELS[run["model"]], "--effort", run["effort"],
                 "--output-format", "stream-json", "--verbose", "--permission-mode", "auto", "--permission-prompts", "none",
-                "--setting-sources", "project,local", "--settings", '{"disableAllHooks": true}',
+                "--setting-sources", "project,local", "--settings", json.dumps(SETTINGS),
                 "--disable-slash-commands", "--no-session-persistence", "--mcp-config", str(folder / "mcp.json"),
                 "--append-system-prompt-file", str(folder / "system.md"), "--disallowedTools", ",".join(BLOCKED)]
         with open(folder / "stderr.log", "w", encoding="utf-8") as err:

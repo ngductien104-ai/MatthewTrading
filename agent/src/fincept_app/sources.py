@@ -51,15 +51,34 @@ def now() -> datetime:
     return datetime.now(VN)
 
 
+HOLIDAYS = {(1, 1), (30, 4), (1, 5), (2, 9)}  # nghỉ theo dương lịch; ngày nghỉ khác nhận ra khi bảng giá không có phiên mới
+
+
 def in_session(at: datetime | None = None) -> bool:
     at = at or now()
-    return at.weekday() < 5 and 9 <= at.hour < 15
+    return at.weekday() < 5 and (at.day, at.month) not in HOLIDAYS and 9 <= at.hour < 15
 
 
 def lunch(at: datetime | None = None) -> bool:
     """Nghỉ trưa 11:30 tới 13:00. Vẫn tính là trong phiên, để app tự cập nhật tiếp khi mở lại."""
     at = at or now()
     return in_session(at) and (11, 30) <= (at.hour, at.minute) < (13, 0)
+
+
+def market_open() -> bool:
+    """Đang trong phiên thật. Tết và ngày nghỉ bù không có trong `HOLIDAYS`: tới 9:30 mà VN-Index chưa có nến hôm nay là ngày nghỉ."""
+    at = now()
+    if not in_session(at) or (at.hour, at.minute) < (9, 30):
+        return in_session(at)
+
+    def load() -> bool:
+        cache.forget("minute:VNINDEX")
+        bars = intraday("VNINDEX")
+        return bool(bars) and bars[-1]["day"] == at.date().isoformat()
+    try:
+        return cache.get(f"open:{at.date()}", 600, load)
+    except SourceError:
+        return True
 
 
 # ---------- bộ nhớ đệm: có số cũ thì trả ngay rồi làm mới ở nền ----------
@@ -85,6 +104,11 @@ class Cache:
             if not hit:
                 self.items[key] = hit = (time.time(), make())
             return hit[1]
+
+    def forget(self, *keys: str) -> None:
+        """Lần đọc sau phải lấy số mới, không trả số cũ."""
+        for key in keys:
+            self.items.pop(key, None)
 
     def _refresh(self, key: str, make: Callable, lock: threading.Lock) -> None:
         try:

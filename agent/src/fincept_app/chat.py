@@ -26,7 +26,7 @@ TIMEOUT_S = 20 * 60
 TOOLS = ["Read", "Grep", "Glob", "Bash", "WebSearch", "WebFetch", "ToolSearch"]
 ALLOWED = ["Read", "Grep", "Glob", "WebSearch", "WebFetch", "ToolSearch", "mcp__datapro", "mcp__claude_ai_VNDIRECT_MCP", f"Bash({QUERY}:*)"]
 SETTINGS = {"disableAllHooks": True, "permissions": {"deny": [
-    f"Read({p})" for p in ("**/.env", "**/.env.*", "~/.claude/**", "~/.claude.json", "~/.ssh/**", "**/fincept-auth.sqlite3*")]
+    f"Read({p})" for p in ("**/.env", "**/.env.*", "~/.claude/**", "~/.claude.json", "~/.ssh/**", "**/fincept-auth.sqlite3*", "**/seal.key")]
     + ["Bash(git:*)", "Bash(env:*)", "Bash(printenv:*)"]}}
 
 SYSTEM = f"""# Vai trò

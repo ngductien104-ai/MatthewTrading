@@ -24,7 +24,6 @@ from src.quant_app.runner import MODELS, BadRequest, child_env
 
 # giờ chạy, giờ muộn nhất còn đáng gửi (máy bật trễ thì chạy bù), tên
 KINDS = {"morning": ((8, 20), (11, 0), "Bản tin sáng"), "noon": ((11, 35), (14, 0), "Bản tin trưa"), "close": ((15, 10), (22, 0), "Bản tin chiều")}
-HOLIDAYS = {(1, 1), (30, 4), (1, 5), (2, 9)}  # nghỉ theo dương lịch; ngày nghỉ khác nhận ra khi bảng giá không có phiên mới
 TOPICS = {"macro": "Vĩ mô", "market": "Thị trường", "flow": "Dòng tiền", "sector": "Ngành", "company": "Doanh nghiệp", "world": "Quốc tế"}
 FLOW_SYMBOLS = 150
 CALLS = 8
@@ -59,6 +58,7 @@ def flows() -> dict:
     """Khối ngoại hôm nay trên các mã giao dịch nhiều nhất, tỷ đồng."""
     day = src.now().date().isoformat()
     liquid = sorted((q for q in src.quotes()["rows"].values() if q["t"] == "STOCK" and q["val"]), key=lambda q: -q["val"])[:FLOW_SYMBOLS]
+    src.cache.forget(*(f"daily:{q['s']}:10" for q in liquid))
     got = []
     for q in liquid:
         try:
@@ -324,7 +324,11 @@ def make(kind: str) -> dict:
     """Dựng một bản tin. `blocks` ai cũng đọc được; `private` chỉ chủ app."""
     at, trouble = src.now(), []
     start = {"morning": at - timedelta(hours=17 if at.weekday() else 48), "noon": at.replace(hour=6, minute=0), "close": at.replace(hour=6, minute=0)}[kind]
+    # Bộ nhớ đệm trả số cũ trước rồi mới làm mới, nên bản tin phải bỏ số cũ đi: ngày 24/12/2026 bản trưa đã ghi số lúc 11:25.
+    src.cache.forget("quotes", "minute:VNINDEX", "daily:VNINDEX:420")
     o, news = analytics.overview(), []
+    if at - datetime.fromisoformat(o["at"]) > timedelta(minutes=3):
+        raise src.SourceError(f"Bảng giá mới nhất là lúc {o['at'][11:16]}, chưa đủ mới để làm bản tin")
     try:
         news = fresh_news(start)
     except src.SourceError as exc:
@@ -417,7 +421,7 @@ class Clock:
         self.ready, self.tries, self.busy, self.lock = ready, {}, set(), threading.Lock()
 
     def due(self, at: datetime) -> str | None:
-        if at.weekday() > 4 or (at.day, at.month) in HOLIDAYS:
+        if at.weekday() > 4 or (at.day, at.month) in src.HOLIDAYS:
             return None
         have = {b["id"] for b in history()}
         for kind, (start, end, _) in KINDS.items():

@@ -65,9 +65,9 @@ def overview() -> dict:
     heat.sort(key=lambda g: g["cap"], reverse=True)
 
     liquid = [q for q in traded if q["val"] >= 5 and q["ex"] != "UPCOM"]
-    close = src.market_close()
+    close, live = src.market_close(), src.market_open()
     return {
-        "at": pack["at"], "live": src.in_session(), "lunch": src.lunch(),
+        "at": pack["at"], "live": live, "lunch": live and src.lunch(),
         "tape": [_brief(rows[s]) | {"n": n, "h": rows[s]["h"], "l": rows[s]["l"]} for s, n in src.INDICES.items() if s in rows],
         "world": [{"name": g, "items": [_brief(rows[s]) | {"n": n} for s, n in names.items() if s in rows]} for g, names in src.WORLD.items()],
         "breadth": breadth, "heat": heat, "pull": pull[::-1][:8], "drag": pull[:8],
@@ -339,6 +339,6 @@ def scan() -> dict:
         value = (close * volume).iloc[-21:-1].mean() / 1e6
         keep = value[(value >= 5) & (close.iloc[-60:].notna().all())].index
         found = scan_frame(close[keep], volume[keep])
-        return {"at": pack["at"], "session": str(session), "live": src.in_session(), "universe": len(keep),
+        return {"at": pack["at"], "session": str(session), "live": src.market_open(), "universe": len(keep),
                 "groups": [{"id": k, "name": n, "tone": t, "hint": h, "items": found[k][:30], "count": len(found[k])} for k, n, t, h in SCANS]}
     return src.cache.get("scan", 300 if src.in_session() else 1800, load)

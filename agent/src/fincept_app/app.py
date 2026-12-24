@@ -32,7 +32,7 @@ from src.fincept_app import analytics, briefs, desk, ips, own as own_book, sourc
 from src.fincept_app import signals as board
 from src.fincept_app.access import Access, tg_user
 from src.fincept_app.chat import Chats
-from src.fincept_app.seal import Sealed
+from src.fincept_app.seal import Sealed, load_key
 from src.gold_alert.telegram import TelegramError
 from src.quant_app import app as quant
 from src.quant_app import auth
@@ -681,7 +681,7 @@ def main() -> None:
     telegram = Telegram(token, int(owner), access)
     chats = Chats(on_finish=telegram.answered)
     clock = briefs.Clock(telegram.brief_ready)
-    app = Sealed(create_app(chats, access, token, int(owner), os.getenv("QUANT_TELEGRAM_TOKEN", "").strip(), telegram, clock, xchat.Rooms(on_message=telegram.xchat)))
+    app = Sealed(create_app(chats, access, token, int(owner), os.getenv("QUANT_TELEGRAM_TOKEN", "").strip(), telegram, clock, xchat.Rooms(on_message=telegram.xchat)), load_key(sources.DATA / "seal.key"))
     telegram.key = app.key
     fixed = os.getenv("FINCEPT_PUBLIC_URL", "").strip().rstrip("/")
     if fixed:

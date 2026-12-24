@@ -33,7 +33,7 @@ có hồ sơ IPS. Đổi hay tắt link chỉ chặn người mới. Ai bị thu
 ## Mã hoá
 
 - Điện thoại tới máy này: mã hoá đầu cuối (ECDH P-256, AES-256-GCM, `seal.py`) bên trong HTTPS. Máy chủ trung gian chỉ thấy gói đã mã hoá, kích thước
-  và thời điểm. Khoá mới mỗi lần app khởi động; khoá công khai đi theo nút của bot.
+  và thời điểm. Khoá riêng nằm ở `.fincept_app/seal.key` (Windows mã hoá theo tài khoản người dùng), giữ nguyên qua các lần khởi động; xoá file này là đổi khoá và mọi nút cũ hết dùng được. Khoá công khai đi theo nút của bot.
 - Tin nhắn bot không chứa tên, tài khoản, số tiền, câu hỏi hay câu trả lời, vì tin nhắn bot nằm trên máy chủ Telegram.
 - Với Tailscale Funnel, HTTPS mở ngay trên máy này. Với Cloudflare, mã nguồn trang tải qua máy chủ của họ, nên không chống được việc họ chủ động sửa trang.
 - Trên đĩa máy này, sổ khách của website và `.fincept_app/` không được app mã hoá; cần bật BitLocker cho ổ đĩa.

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import time
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from urllib.parse import urlencode
 
 import pytest
@@ -348,9 +348,9 @@ def box(world):
     go, back = seal.keys(mine, app.public, pub, app.public)
     client = TestClient(app)
 
-    def wrap(uid, path, method="GET", iv=None):
+    def wrap(uid, path, method="GET", iv=None, boot=app.boot):
         fields = {"auth_date": str(int(time.time())), "user": json.dumps({"id": uid})}
-        head = {"method": method, "path": path, "auth": "tma " + urlencode(fields | {"hash": auth.sign(fields, TOKEN)})}
+        head = {"method": method, "path": path, "boot": boot, "auth": "tma " + urlencode(fields | {"hash": auth.sign(fields, TOKEN)})}
         iv = iv or seal.os.urandom(12)
         return iv, pub + iv + go.encrypt(iv, seal.pack(head, b""), None)
 
@@ -358,7 +358,8 @@ def box(world):
         head, body = seal.unpack(back.decrypt(res.content[:12], res.content[12:], iv))
         return head["status"], json.loads(body)
 
-    client.wrap, client.read = wrap, read
+    client.wrap, client.read, client.sealed = wrap, read, app
+    client.open = lambda iv, res: back.decrypt(res.content[:12], res.content[12:], iv)
     return client
 
 
@@ -404,3 +405,47 @@ def test_lunch_break_is_not_shown_as_trading():
     at = lambda day, h, m: datetime(2026, 12, day, h, m, tzinfo=sources.VN)  # noqa: E731
     assert [sources.lunch(at(24, *t)) for t in ((11, 29), (11, 30), (12, 59), (13, 0))] == [False, True, True, False]
     assert sources.in_session(at(24, 12, 0)) and not sources.lunch(at(26, 12, 0))  # 26/12 là thứ Bảy
+
+
+def test_button_survives_restart_but_old_write_does_not(box, world, tmp_path):
+    first, again = seal.load_key(tmp_path / "seal.key"), seal.load_key(tmp_path / "seal.key")
+    assert seal.Sealed(None, first).key == seal.Sealed(None, again).key
+    assert first.private_numbers().private_value.to_bytes(32, "big") not in (tmp_path / "seal.key").read_bytes()
+    (tmp_path / "seal.key").write_bytes(b"hong")
+    assert seal.Sealed(None, seal.load_key(tmp_path / "seal.key")).key != seal.Sealed(None, first).key
+    iv, packet = box.wrap(OWNER, "/api/access/invite/p-ann", "POST", boot="lan chay truoc")
+    head, _ = seal.unpack(box.open(iv, box.post("/box", content=packet)))
+    assert head == {"status": 425, "type": "", "boot": box.sealed.boot} and not box.sealed.used and not world.access.data["invites"]
+
+
+def test_strangers_cannot_fill_memory_or_crash_the_box(box):
+    for uid, path in ((99, "/api/own"), (OWNER, "/api/khong-co"), (99, "/api/me")):
+        for _ in range(3):
+            assert box.post("/box", content=box.wrap(uid, path, "POST")[1]).status_code == 200
+    assert not box.sealed.used
+    assert box.post("/box", content=box.wrap(OWNER, 5)[1]).status_code == 404
+
+
+def test_holiday_is_not_shown_as_trading(monkeypatch):
+    at = datetime(2027, 2, 8, 10, 0, tzinfo=sources.VN)  # thứ Hai trong Tết, không có trong HOLIDAYS
+    assert not sources.in_session(datetime(2027, 1, 1, 10, 0, tzinfo=sources.VN))
+    monkeypatch.setattr(sources, "now", lambda: at)
+    for bars, live in (([], False), ([{"day": "2027-02-05"}], False), ([{"day": "2027-02-08"}], True)):
+        monkeypatch.setattr(sources, "cache", sources.Cache())
+        monkeypatch.setattr(sources, "intraday", lambda s, bars=bars: bars)
+        assert sources.market_open() is live
+    monkeypatch.setattr(sources, "now", lambda: at.replace(hour=9, minute=5))
+    monkeypatch.setattr(sources, "intraday", lambda s: [])
+    assert sources.market_open()  # đầu phiên chưa có nến là bình thường
+
+
+def test_brief_never_uses_a_kept_price_board(monkeypatch):
+    kept = sources.Cache()
+    monkeypatch.setattr(sources, "cache", kept)
+    old = (sources.now() - timedelta(minutes=10)).isoformat()
+    kept.items["quotes"] = (time.time(), {"at": old, "rows": {}})
+    seen = []
+    monkeypatch.setattr(briefs.analytics, "overview", lambda: seen.append("quotes" in kept.items) or {"at": old})
+    with pytest.raises(sources.SourceError, match="chưa đủ mới"):
+        briefs.make("noon")
+    assert seen == [False]
