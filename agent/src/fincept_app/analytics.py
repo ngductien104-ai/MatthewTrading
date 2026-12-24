@@ -8,7 +8,7 @@ from datetime import date
 import numpy as np
 import pandas as pd
 
-from src.fincept_app import desk
+from src.fincept_app import desk, own
 from src.fincept_app import signals as board
 from src.fincept_app import sources as src
 
@@ -199,10 +199,8 @@ def risk(value: pd.Series, index: pd.Series) -> dict:
 
 
 def portfolio(pid: str) -> dict:
-    book, pack, icb = src.portfolio_book(), src.quotes(), src.sectors()
-    p = next((p for p in book["portfolios"] if p["id"] == pid), None)
-    if not p:
-        raise src.SourceError("Không thấy danh mục này")
+    p, pack, icb = desk.find(pid), src.quotes(), src.sectors()
+    when = p.get("updated") if own.is_own(pid) else (src.portfolio_book().get("import") or {}).get("bookDate")
     items = holdings(p, pack["rows"])
     tot = totals(items)
     for x in items:
@@ -211,7 +209,7 @@ def portfolio(pid: str) -> dict:
     groups: dict[str, float] = {}
     for x in items:
         groups[x["sector"]] = groups.get(x["sector"], 0) + x["weight"]
-    out = {"at": pack["at"], "bookDate": (book.get("import") or {}).get("bookDate"), "id": pid, "name": p["name"], "owner": p.get("owner") or "",
+    out = {"at": pack["at"], "bookDate": when, "self": own.is_own(pid), "id": pid, "name": p["name"], "owner": p.get("owner") or "",
            "total": tot, "items": items, **_quality(items), "sectors": sorted(({"name": k, "weight": v} for k, v in groups.items()), key=lambda x: -x["weight"])}
     if items:
         try:

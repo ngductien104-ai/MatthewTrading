@@ -1,6 +1,7 @@
 """Máy chủ FinceptTerminal: API cho Mini App, cầu sang QuantTrading, bot Telegram và đường hầm HTTPS.
 
-Quyền: chủ app xem tất cả. Khách đã được duyệt chỉ xem thị trường, tin tức, bản tin chung, khuyến nghị được bật cho khách, danh mục và IPS của chính họ. Một đường API mới
+Quyền: chủ app xem tất cả. Khách đã được duyệt chỉ xem thị trường, tin tức, bản tin chung, khuyến nghị được bật cho khách, danh mục và IPS của chính họ. Khách mới vào bằng link
+dùng thử thì danh mục do họ tự nhập (own.py). Khách hỏi qua Xsigma Chat và chủ app tự trả lời (xchat.py). Một đường API mới
 mặc định chỉ dành cho chủ app (`guard`); muốn mở cho khách phải ghi rõ `member`. Mọi số liệu ra Internet đều qua lớp mã hoá `seal.py`.
 
 Chạy: python -m src.fincept_app.app   (hoặc bấm đúp FinceptTerminal.bat)
@@ -24,9 +25,10 @@ from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from markdown_it import MarkdownIt
 from pydantic import BaseModel
 
-from src.fincept_app import analytics, briefs, desk, ips, sources
+from src.fincept_app import analytics, briefs, desk, ips, own as own_book, sources, xchat
 from src.fincept_app import signals as board
 from src.fincept_app.access import Access, tg_user
 from src.fincept_app.chat import Chats
@@ -37,6 +39,8 @@ from src.quant_app import auth
 from src.quant_app.runner import MAX_FILE_BYTES, BadRequest
 
 PORT = 8830
+# Tin nhắn gõ tay: xuống dòng là xuống dòng, thẻ HTML chỉ là chữ.
+TALK = MarkdownIt("commonmark", {"html": False, "breaks": True}).enable(["table", "strikethrough"]).disable("image")
 STATIC = Path(__file__).parent / "static"
 CSP = ("default-src 'none'; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
        "font-src 'self' https://fonts.gstatic.com; connect-src 'self'; img-src 'self' data:; frame-src 'self'; base-uri 'none'; form-action 'none'; "
@@ -76,13 +80,43 @@ class Ask(BaseModel):
     screen: str = ""
 
 
+class Holding(BaseModel):
+    symbol: str
+    quantity: float
+    cost: float
+
+
+class Holdings(BaseModel):
+    rows: list[Holding]
+
+
+class Trial(BaseModel):
+    on: bool
+    renew: bool = False
+
+
+class Item(BaseModel):
+    kind: str  # chart, book, report
+    symbol: str = ""
+    pid: str = ""
+    run: str = ""
+    step: str = ""
+
+
+class Say(BaseModel):
+    text: str = ""
+    items: list[Item] = []
+
+
 def signed(token: str, owner: int) -> str:
     """initData cho QuantTrading: cùng chủ, ký bằng token bot của app đó."""
     fields = {"auth_date": str(int(time.time())), "user": json.dumps({"id": owner})}
     return urlencode(fields | {"hash": auth.sign(fields, token)})
 
 
-def create_app(chats: Chats, access: Access, token: str, owner: int, quant_token: str = "", telegram=None, clock: briefs.Clock | None = None) -> FastAPI:
+def create_app(chats: Chats, access: Access, token: str, owner: int, quant_token: str = "", telegram=None, clock: briefs.Clock | None = None,
+               rooms: xchat.Rooms | None = None) -> FastAPI:
+    rooms = rooms or xchat.Rooms(access.path.parent)
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
     def who(authorization: str = Header("")) -> int:
@@ -97,6 +131,11 @@ def create_app(chats: Chats, access: Access, token: str, owner: int, quant_token
     def check(uid: int = Depends(who)) -> None:
         if uid != owner:
             raise HTTPException(403, "Mục này chỉ dành cho chủ app")
+
+    def client(uid: int = Depends(who)) -> int:
+        if uid == owner:
+            raise HTTPException(404, "Mục này dành cho khách")
+        return uid
 
     guard, member = [Depends(check)], [Depends(who)]
 
@@ -245,13 +284,15 @@ def create_app(chats: Chats, access: Access, token: str, owner: int, quant_token
             return {"role": "master", "pending": sum(g["status"] == "pending" for g in access.grants())}
         access.touch(uid)
         mine, filled = access.allowed(uid), ips.profiles()
-        return {"role": "client", "portfolios": mine, "noIps": [p for p in mine if p not in filled]}
+        return {"role": "client", "portfolios": mine, "noIps": [p for p in mine if p not in filled and not own_book.is_own(p)],
+                "own": next((p for p in mine if own_book.is_own(p)), ""), "id": uid}
 
     @app.get("/api/pulse")
     def pulse(uid: int = Depends(who)):
-        """App hỏi mỗi phút: có sổ mới, tín hiệu mới hay bản tin mới không."""
+        """App hỏi mỗi phút: có sổ mới, tín hiệu mới, bản tin mới hay tin nhắn mới không."""
         last = briefs.listing(uid == owner)[:1]
-        return {"book": sources.book_version(), "signals": [s["signalId"] for s in board.active(uid != owner)], "brief": last[0]["id"] + last[0]["at"] if last else ""}
+        return {"book": sources.book_version(), "signals": [s["signalId"] for s in board.active(uid != owner)], "brief": last[0]["id"] + last[0]["at"] if last else "",
+                "unread": sum(p["unread"] > 0 for p in inbox()) if uid == owner else rooms.unread(uid, "client")}
 
     # ---------- IPS: khách chỉ chạm được hồ sơ của mình, hàng đợi chung chỉ dành cho chủ app ----------
 
@@ -263,12 +304,17 @@ def create_app(chats: Chats, access: Access, token: str, owner: int, quant_token
     def ips_queue():
         return ips.queue()
 
+    def in_book(pid: str, uid: int = Depends(own)) -> int:
+        if own_book.is_own(pid):
+            raise BadRequest("Hồ sơ IPS chỉ có ở danh mục do chuyên viên tư vấn quản lý")
+        return uid
+
     @app.get("/api/ips/{pid}")
-    def ips_view(pid: str, uid: int = Depends(own)):
+    def ips_view(pid: str, uid: int = Depends(in_book)):
         return ips.view(pid, uid == owner)
 
     @app.post("/api/ips/{pid}")
-    def ips_submit(pid: str, body: Answers, uid: int = Depends(own)):
+    def ips_submit(pid: str, body: Answers, uid: int = Depends(in_book)):
         ips.submit(pid, body.answers, "chủ app" if uid == owner else "khách qua mini app", uid == owner)
         if uid != owner and telegram:
             telegram.ips_filled(pid)
@@ -316,6 +362,114 @@ def create_app(chats: Chats, access: Access, token: str, owner: int, quant_token
             telegram.hide_menu(grant["tg"])
         return access.grants()
 
+    # ---------- khách mới: danh mục tự nhập, link dùng thử ----------
+
+    @app.post("/api/own")
+    def save_own(body: Holdings, uid: int = Depends(client)):
+        if own_book.pid(uid) not in access.allowed(uid):
+            raise HTTPException(404, "Tài khoản này không có danh mục tự nhập")
+        own_book.save(uid, [r.model_dump() for r in body.rows])
+        return analytics.portfolio(own_book.pid(uid))
+
+    def clients() -> dict:
+        people: dict[int, dict] = {}
+        for g in access.grants():
+            if g["status"] == "active":
+                p = people.setdefault(g["tg"], {"tg": g["tg"], "who": g["who"], "seen": g["seen"], "books": [], "pids": [], "own": ""})
+                if own_book.is_own(g["pid"]):
+                    p["own"], p["gid"], p["symbols"] = g["pid"], g["id"], len(own_book.find(g["pid"])["assets"])
+                else:
+                    p["books"].append(g["name"])
+                p["pids"].append(g["pid"])
+        trial, name = access.trial(), telegram.username if telegram else ""
+        return {"people": sorted(people.values(), key=lambda p: (not p["own"], p["who"])),
+                "trial": {"on": trial["on"], "link": f"https://t.me/{name}?start={trial['code']}" if name and trial["on"] else ""}}
+
+    @app.get("/api/clients", dependencies=guard)
+    def list_clients():
+        return clients()
+
+    @app.post("/api/trial", dependencies=guard)
+    def set_trial(body: Trial):
+        if body.on and not (telegram and telegram.username):
+            raise BadRequest("Chưa nối được bot Telegram, thử lại sau ít giây")
+        access.set_trial(body.on, body.renew)
+        return clients()
+
+    # ---------- Xsigma Chat: mỗi khách một phòng, chỉ khách đó và chủ app vào được ----------
+
+    def inbox() -> list[dict]:
+        people = {p["tg"]: p for p in clients()["people"] if access.enters(p["tg"])}
+        for uid, room in list(rooms.rooms.items()):  # khách đã thu hồi quyền: vẫn đọc lại được những gì đã trao đổi
+            people.setdefault(uid, {"tg": uid, "who": room["who"], "books": [], "pids": [], "own": "", "closed": True})
+        out = []
+        for uid, p in people.items():
+            m = rooms.last(uid)
+            line = m and (m["text"] or {"report": "Báo cáo", "chart": "Biểu đồ", "book": "Danh mục"}[m["items"][0]["kind"]])
+            out.append({k: p.get(k) for k in ("tg", "who", "books", "pids", "own", "closed")} | {
+                "unread": rooms.unread(uid, "master"), "at": m["at"] if m else "", "last": line[:120] if m else "", "mine": bool(m) and m["from"] == "master"})
+        return sorted(sorted(out, key=lambda p: p["who"]), key=lambda p: (p["unread"] > 0, p["at"]), reverse=True)
+
+    def side(tg: int, uid: int = Depends(who)) -> str:
+        """Khách chỉ vào được phòng của mình; chủ app vào phòng của khách nào đang có quyền hoặc từng trao đổi."""
+        if uid != owner and uid != tg or uid == owner and not (access.enters(tg) or tg in rooms.rooms):
+            raise HTTPException(404, "Không thấy cuộc trò chuyện này")
+        return "master" if uid == owner else "client"
+
+    def room(tg: int, me: str, after: int) -> dict:
+        got = rooms.read(tg, me, after)
+        rows = [{k: m.get(k) for k in ("n", "from", "at", "items", "gone")} | ({"html": TALK.render(m["text"]) if m["text"] else ""} if m["from"] == "master" else {"text": m["text"]})
+                for m in got["messages"]]
+        head = next((p for p in inbox() if p["tg"] == tg), None) if me == "master" and not after else None
+        return got | {"messages": rows, "person": head}
+
+    def attach(x: Item, tg: int, me: str) -> dict:
+        if x.kind == "chart":
+            return {"kind": "chart", "symbol": known(x.symbol.strip().upper())}
+        if x.kind == "book":
+            if x.pid not in access.allowed(tg):  # kể cả chủ app cũng không gửi nhầm danh mục của người khác vào đây
+                raise BadRequest("Danh mục này không phải của khách trong cuộc trò chuyện")
+            return {"kind": "book", "pid": x.pid}
+        if x.kind == "report" and me == "master":
+            return {"kind": "report"} | xchat.report(x.run, x.step)
+        raise BadRequest("Không gửi kèm được mục này")
+
+    def page(r: dict) -> dict:
+        return {k: r[k] for k in ("title", "by", "at")} | {"html": quant.MARKDOWN.render(r["text"])}
+
+    @app.get("/api/inbox", dependencies=guard)
+    def list_rooms():
+        return inbox()
+
+    @app.get("/api/reports", dependencies=guard)
+    def list_reports():
+        return xchat.reports()
+
+    @app.get("/api/reports/{run}/{step}", dependencies=guard)
+    def preview_report(run: str, step: str):
+        return page(xchat.report(run, step))
+
+    @app.get("/api/xchat/{tg}")
+    def read_room(tg: int, after: int = 0, me: str = Depends(side)):
+        return room(tg, me, after)
+
+    @app.post("/api/xchat/{tg}")
+    def say(tg: int, body: Say, after: int = 0, me: str = Depends(side)):
+        if not access.enters(tg):
+            raise BadRequest("Khách này không còn quyền vào app nên không nhận được tin")
+        name = next((g["who"] for g in access.grants() if g["tg"] == tg), "")
+        rooms.send(tg, me, name, body.text, [attach(x, tg, me) for x in body.items])
+        return room(tg, me, after)
+
+    @app.get("/api/xchat/{tg}/report/{rid}", dependencies=[Depends(side)])
+    def read_report(tg: int, rid: str):
+        return page(rooms.report(tg, rid))
+
+    @app.post("/api/xchat/{tg}/recall/{n}", dependencies=guard)
+    def recall(tg: int, n: int):
+        rooms.recall(tg, n)
+        return {}
+
     @app.get("/api/signals")
     def signals(uid: int = Depends(who)):
         return analytics.signals(shared_only=uid != owner)
@@ -344,11 +498,10 @@ def create_app(chats: Chats, access: Access, token: str, owner: int, quant_token
         return sources.god_eyes()
 
     # ---------- AI Chat: hỏi vòng thay cho SSE vì Cloudflare quick tunnel không chuyển SSE ----------
-
     def shown(chat: dict) -> dict:
         return {"id": chat["id"], "title": chat["title"], "messages": [
             {k: m.get(k) for k in ("role", "status", "error", "at", "steps", "model")}
-            | ({"html": quant.MARKDOWN.render(m["text"])} if m["role"] == "claude" else {"text": m["text"]}) for m in chat["messages"]]}
+            | ({"html": quant.MARKDOWN.render(m["text"])} if m["role"] == "claude" else {}) | {"text": m["text"]} for m in chat["messages"]]}
 
     @app.get("/api/chats", dependencies=guard)
     def list_chats():
@@ -457,12 +610,17 @@ class Telegram(quant.Telegram):
             grant = self.access.claim(word[1], uid, tg_user(message.get("from") or {}))
             if not grant:
                 return self.tell(uid, "Link mời không đúng, đã dùng hoặc đã hết hạn. Anh/chị xin chuyên viên tư vấn một link mới giúp em.")
+            if grant["status"] == "active":  # link dùng thử: vào ngay, không có số liệu của ai để phải duyệt
+                self.client_menu(uid)
+                self.tell(uid, "Chào mừng anh/chị đến với FinceptTerminal: thị trường, tin tức, tín hiệu, danh mục do anh/chị tự nhập, và Xsigma Chat để hỏi chuyên viên tư vấn. Bấm nút bên dưới để mở.",
+                          markup=self.button("Mở app"))
+                return self.notify(self.owner, "🆕 Có khách mới vừa vào bằng link dùng thử.", "Xem khách", "&access=1")
             self.tell(uid, "Đã nhận yêu cầu. Khi chuyên viên tư vấn duyệt, em sẽ nhắn anh/chị ở đây.")
             return self.bot.send(self.owner, "🔑 Có khách vừa mở link mời. Anh mở app để kiểm tra đúng người rồi duyệt.",
                                  markup=self.button("Xem và duyệt", "&access=1"))
         if self.access.allowed(uid) and self.url:
             self.client_menu(uid)
-            return self.tell(uid, "Bấm nút bên dưới để xem danh mục của anh/chị.", markup=self.button("Mở danh mục"))
+            return self.tell(uid, "Anh/chị xem danh mục và nhắn câu hỏi cho chuyên viên trong mục Xsigma Chat của app. Bấm nút bên dưới để mở.", markup=self.button("Mở app"))
         self.tell(uid, "Đây là app riêng, cần link mời của chuyên viên tư vấn để sử dụng.")
 
     def notify(self, uid: int, text: str, label: str, query: str) -> None:
@@ -480,6 +638,13 @@ class Telegram(quant.Telegram):
         people = {g["tg"] for g in self.access.grants() if g["status"] == "active"} if brief["public"] else set()
         for uid in [self.owner, *(u for u in people if self.access.enters(u))]:
             self.notify(uid, text, "Đọc bản tin", "&brief=" + brief["id"])
+
+    def xchat(self, uid: int, side: str) -> None:
+        """Chỉ báo có tin mới; nội dung và tên khách đọc trong app."""
+        if side == "master":
+            self.notify(self.owner, "💬 Có khách vừa nhắn trong Xsigma Chat.", "Mở để trả lời", f"&xchat={uid}")
+        else:
+            self.notify(uid, "💬 Xsigma vừa trả lời anh/chị. Mở app để đọc.", "Mở Xsigma Chat", "&xchat=1")
 
     def answered(self, chat: dict, reply: dict) -> None:
         """Tin nhắn bot nằm lại trên máy chủ Telegram, nên không trích câu hỏi hay câu trả lời: trong đó có thể có dữ liệu khách."""
@@ -516,7 +681,7 @@ def main() -> None:
     telegram = Telegram(token, int(owner), access)
     chats = Chats(on_finish=telegram.answered)
     clock = briefs.Clock(telegram.brief_ready)
-    app = Sealed(create_app(chats, access, token, int(owner), os.getenv("QUANT_TELEGRAM_TOKEN", "").strip(), telegram, clock))
+    app = Sealed(create_app(chats, access, token, int(owner), os.getenv("QUANT_TELEGRAM_TOKEN", "").strip(), telegram, clock, xchat.Rooms(on_message=telegram.xchat)))
     telegram.key = app.key
     fixed = os.getenv("FINCEPT_PUBLIC_URL", "").strip().rstrip("/")
     if fixed:

@@ -2,6 +2,9 @@
 
 Mỗi quyền nối một tài khoản Telegram với một danh mục. Link mời có thể bị chuyển tiếp nhầm người, nên mở link
 mới chỉ là yêu cầu; danh mục chỉ hiện sau khi chủ app thấy tên Telegram và duyệt.
+
+Khách mới hoàn toàn dùng link dùng thử: một link chung, nhiều người mở được, vào ngay không cần duyệt vì phía sau không có số liệu của ai.
+Họ chỉ có danh mục tự nhập (own.py).
 """
 
 from __future__ import annotations
@@ -14,10 +17,11 @@ import time
 import unicodedata
 from pathlib import Path
 
-from src.fincept_app import sources
+from src.fincept_app import own, sources
 from src.quant_app.runner import BadRequest, now
 
 INVITE_S = 7 * 24 * 3600
+MAX_GUESTS = 200
 
 
 def tg_user(user: dict) -> str:
@@ -67,6 +71,8 @@ class Access:
 
     def claim(self, code: str, tg: int, who: str) -> dict | None:
         with self.lock:
+            if code and self.trial()["on"] and secrets.compare_digest(code.encode(), self.trial()["code"].encode()):
+                return self._guest(tg, who)
             invite = self.data["invites"].pop(_hash(code), None)
             if not invite or invite["expires"] < time.time():
                 return None
@@ -76,6 +82,32 @@ class Access:
             self.data["grants"].append(grant)
             self._save()
             return grant
+
+    # ---------- link dùng thử cho khách mới ----------
+
+    def trial(self) -> dict:
+        return self.data.get("trial") or {"code": "", "on": False}
+
+    def set_trial(self, on: bool, renew: bool = False) -> dict:
+        """Bật, tắt, hoặc đổi link. Tắt hay đổi chỉ chặn người mới; ai đã vào thì vẫn dùng tiếp."""
+        with self.lock:
+            code = self.trial()["code"]
+            self.data["trial"] = {"code": secrets.token_urlsafe(12) if renew or not code else code, "on": on}
+            self._save()
+            return self.trial()
+
+    def _guest(self, tg: int, who: str) -> dict | None:
+        if tg in self.data.get("blocked", []):
+            return None
+        old = next((g for g in self.data["grants"] if g["tg"] == tg and g["pid"] == own.pid(tg)), None)
+        if old:
+            return old
+        if sum(own.is_own(g["pid"]) for g in self.data["grants"]) >= MAX_GUESTS:
+            return None
+        grant = {"id": secrets.token_hex(6), "tg": tg, "who": who, "pid": own.pid(tg), "name": who, "account": "", "status": "active", "at": now(), "seen": None}
+        self.data["grants"].append(grant)
+        self._save()
+        return grant
 
     def _find(self, gid: str) -> dict:
         grant = next((g for g in self.data["grants"] if g["id"] == gid), None)
@@ -94,6 +126,8 @@ class Access:
         with self.lock:
             grant = self._find(gid)
             self.data["grants"].remove(grant)
+            if own.is_own(grant["pid"]):  # link dùng thử là link chung: thu hồi rồi thì không tự vào lại được
+                self.data["blocked"] = [*self.data.get("blocked", []), grant["tg"]]
             self._save()
             return grant
 
@@ -106,7 +140,7 @@ class Access:
         if not mine:
             return []
         book = self._book()
-        return [g["pid"] for g in mine if g["pid"] in book and _same(g, book[g["pid"]])]
+        return [g["pid"] for g in mine if own.is_own(g["pid"]) or g["pid"] in book and _same(g, book[g["pid"]])]
 
     def _active(self, tg: int) -> list[dict]:
         return [g for g in self.data["grants"] if g["tg"] == tg and g["status"] == "active"]

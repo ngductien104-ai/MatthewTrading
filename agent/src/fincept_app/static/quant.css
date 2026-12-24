@@ -6,3 +6,4 @@ body:has(#tabs:not([hidden])){padding-top:46px}
 body:has(#tabs:not([hidden])) .find{top:46px}
 main{padding-bottom:96px}
 .looks{display:none}
+.forward{display:block;min-height:46px;margin:12px 18px;padding:0 18px;border-radius:12px;background:var(--gold);color:var(--ongold);font:inherit;font-weight:700}

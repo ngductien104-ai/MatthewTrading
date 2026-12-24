@@ -104,7 +104,8 @@ def let_in(world, tg, pid):
 def test_client_sees_only_own_portfolio(world):
     let_in(world, ANN, "p-ann")
     let_in(world, BOB, "p-bob")
-    assert world(ANN, "/api/me").json() == {"role": "client", "portfolios": ["p-ann"], "noIps": ["p-ann"]}
+    me = world(ANN, "/api/me").json()
+    assert set(me) == {"role", "portfolios", "noIps", "own", "id"} and (me["role"], me["portfolios"], me["noIps"], me["own"]) == ("client", ["p-ann"], ["p-ann"], "")
     assert world(ANN, "/api/portfolio/p-ann").json()["name"] == "Khách A"
     assert world(ANN, "/api/portfolio/p-bob").status_code == 404
     assert world(BOB, "/api/portfolio/p-ann").status_code == 404
@@ -144,13 +145,14 @@ def test_every_route_is_closed_unless_opened_on_purpose(world):
     opened = {"/api/overview", "/api/outlook", "/api/symbols", "/api/symbol/{symbol}", "/api/chart/{symbol}", "/api/news", "/api/bulletin",
               "/api/bulletin/{day}/html", "/api/portfolio/{pid}", "/api/me", "/api/desk/{pid}", "/api/desk/{pid}/quotes", "/api/desk/{pid}/notes",
               "/api/market/daily/{symbol}", "/api/market/valuation/{symbol}", "/api/market/macro/{series}", "/api/pulse",
-              "/api/signals", "/api/briefs", "/api/briefs/{bid}", "/api/ips-form", "/api/ips/{pid}"}
+              "/api/signals", "/api/briefs", "/api/briefs/{bid}", "/api/ips-form", "/api/ips/{pid}", "/api/own",
+              "/api/xchat/{tg}", "/api/xchat/{tg}/report/{rid}"}
     seen = 0
     for route in world.client.app.routes:
         path = route.path
         if "/api/" not in path:
             continue
-        url = path.replace("{path:path}", "catalog").replace("{pid}", "p-ann").replace("{cid}", "x").replace("{gid}", "x").replace("{symbol}", "AAA").replace("{day}", "2026-12-23").replace("{series}", "cpi")
+        url = path.replace("{path:path}", "catalog").replace("{pid}", "p-ann").replace("{cid}", "x").replace("{gid}", "x").replace("{rid}", "x").replace("{tg}", "20").replace("{n}", "1").replace("{run}", "x").replace("{step}", "x").replace("{symbol}", "AAA").replace("{day}", "2026-12-23").replace("{series}", "cpi")
         for method in route.methods - {"HEAD"}:
             seen += 1
             assert world.client.request(method, url).status_code == 401, path

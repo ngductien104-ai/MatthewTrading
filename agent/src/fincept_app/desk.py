@@ -16,6 +16,7 @@ from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
+from src.fincept_app import own
 from src.fincept_app import sources as src
 
 FILES = {f"app/{name}": "text/javascript" for name in (
@@ -33,7 +34,7 @@ def site_file(path: str) -> tuple[Path, str] | None:
 
 
 def find(pid: str) -> dict:
-    p = next((p for p in src.portfolio_book()["portfolios"] if p["id"] == pid), None)
+    p = own.find(pid) or next((p for p in src.portfolio_book()["portfolios"] if p["id"] == pid), None)
     if not p:
         raise src.SourceError("Không thấy danh mục này")
     return p

@@ -18,10 +18,17 @@ Bấm đúp `FinceptTerminal.bat` ở gốc repo. Trong `agent/.env` cần `FINC
 | Danh mục, bàn phân tích, hồ sơ và cảnh báo IPS | tất cả, kèm hàng đợi chung | chỉ của mình | không |
 | Khuyến nghị | tất cả, đăng, gỡ | chỉ khuyến nghị được bật cho khách | không |
 | Bản tin trưa, chiều | có, thêm phần về khách | phần chung | không |
-| Bản tin sáng, Quant, AI Chat | có | không | không |
+| Bản tin sáng | có | không | không |
+| AI Chat, QuantTrading | có | không | không |
+| Xsigma Chat | mọi phòng | chỉ phòng của mình | không |
 
 Cấp quyền: mở danh mục của khách, bấm *Mời khách xem*, gửi link (một lần, hạn 7 ngày). Khách mở link thì chủ app nhận tin và duyệt trong
-*Quyền xem*. Thu hồi có hiệu lực ở lệnh gọi kế tiếp. Đường API mới mặc định chỉ dành cho chủ app; `tests/test_fincept_app.py` quét mọi đường.
+*Quyền xem*. Thu hồi có hiệu lực ở lệnh gọi kế tiếp.
+
+Khách mới chưa có danh mục trong sổ: *Khách trên app* → *Link cho khách mới*. Link dùng chung, vào ngay, tối đa 200 người; họ tự nhập danh mục (`own.py`), không lẫn vào sổ của website và chưa
+có hồ sơ IPS. Đổi hay tắt link chỉ chặn người mới. Ai bị thu hồi thì không vào lại bằng link này được.
+
+Đường API mới mặc định chỉ dành cho chủ app; `tests/test_fincept_app.py` quét mọi đường.
 
 ## Mã hoá
 
@@ -30,7 +37,7 @@ Cấp quyền: mở danh mục của khách, bấm *Mời khách xem*, gửi lin
 - Tin nhắn bot không chứa tên, tài khoản, số tiền, câu hỏi hay câu trả lời, vì tin nhắn bot nằm trên máy chủ Telegram.
 - Với Tailscale Funnel, HTTPS mở ngay trên máy này. Với Cloudflare, mã nguồn trang tải qua máy chủ của họ, nên không chống được việc họ chủ động sửa trang.
 - Trên đĩa máy này, sổ khách của website và `.fincept_app/` không được app mã hoá; cần bật BitLocker cho ổ đĩa.
-- AI Chat gửi phần dữ liệu cần cho câu hỏi tới Claude (Anthropic) để trả lời.
+- AI Chat gửi phần dữ liệu cần cho câu hỏi tới Claude (Anthropic) để trả lời. Xsigma Chat không gửi gì tới Claude, trừ khi chủ app bấm *Hỏi Claude* trong phòng: khi đó ba câu hỏi gần nhất của khách được chép sang AI Chat để chủ app xem lại rồi mới gửi.
 
 ## Bàn phân tích Portfolio
 
@@ -41,6 +48,15 @@ thì app theo. `desk-shim.js` thay nguồn dữ liệu, nơi lưu trữ và ẩn
 - P/E, P/B: `agent/data/vn_reference/valuation_ratios.csv`, chụp từ VNDIRECT MCP rồi nhân theo giá. **Phải chụp lại sau mỗi mùa báo cáo** (chỉ Claude gọi
   được VNDIRECT). Không dùng EPS của DataPro: sai với ngân hàng.
 - Mục tiêu và chỉ số tự tạo lưu trong `desk.sqlite3`, riêng từng người xem, không chung với trình duyệt mở website.
+
+## Xsigma Chat
+
+- Khách không có AI riêng. Khách nhắn trong thẻ *Xsigma Chat*, chủ app đọc ở *AI Chat → Khách nhắn* và tự trả lời. **Không** nối khách vào Claude Code của chủ app: điều khoản Anthropic không cho dùng gói
+  đăng ký cá nhân để phục vụ người khác.
+- Gửi kèm được: biểu đồ một mã, danh mục của chính khách đó, báo cáo QuantTrading (chỉ chủ app). Câu trả lời của Claude chuyển bằng nút *Gửi khách*; khối `chart` và `stats` trong tin vẫn là hình tương tác.
+- Báo cáo là bản chụp lúc gửi, khách không đọc được kho QuantTrading. Biểu đồ và danh mục chỉ lưu mã, người xem tự lấy số mới theo quyền của họ.
+- Bot chỉ báo có tin mới, không kèm tên hay nội dung; đang mở phòng thì không nhắc, chưa đọc thì không nhắc dồn trong 10 phút. Khách tối đa 10 tin một phút.
+- *Thu hồi* xoá hẳn nội dung và báo cáo của tin đó trên máy. Thu hồi quyền của khách thì khách mất phòng, chủ app vẫn đọc lại được.
 
 ## Khuyến nghị, IPS, bản tin
 
@@ -63,7 +79,9 @@ News: app hỏi lại mỗi phút khi thẻ đang mở, đọc cả các nguồn
 | `signals.py` | Khuyến nghị: đăng, bật cho khách, gỡ, gộp với website |
 | `ips.py`, `ips_check.js` | Bảng hỏi IPS, hồ sơ rủi ro, cảnh báo |
 | `briefs.py` | Bản tin sáng, trưa, chiều và đồng hồ chạy |
-| `access.py` | Link mời, duyệt, thu hồi |
+| `access.py` | Link mời, link dùng thử, duyệt, thu hồi |
+| `own.py` | Danh mục khách mới tự nhập |
+| `xchat.py` | Xsigma Chat: phòng của từng khách, báo cáo gửi kèm |
 | `chat.py`, `query.py` | Phiên Claude CLI và công cụ tra cứu của nó |
 | `seal.py` | Mã hoá đầu cuối |
 | `app.py` | API, cầu sang QuantTrading, bot, đường hầm |
