@@ -209,7 +209,7 @@ function command() {
       const code = input.value.trim().toUpperCase(), hits = search(code);
       if (hits[0]?.[0] === code) { done(); open({name: 'symbol', s: code}); } else ask();
     }}, input),
-    !master() && h('button.tool.ask0', {'aria-label': 'Hướng dẫn sử dụng', 'aria-haspopup': 'dialog', onclick: () => tour()}, '?'),
+    ...master() ? [] : [h('button.tool.ask0', {'aria-label': 'Hướng dẫn sử dụng', 'aria-haspopup': 'dialog', onclick: () => tour()}, '?')],
     h('button.tool', {'aria-label': 'Đổi giao diện', 'aria-haspopup': 'dialog', onclick: themes}, icon('palette')));
 }
 document.addEventListener('click', e => { if (!cmd.contains(e.target)) closeFound(); });
@@ -305,7 +305,7 @@ function dash(page) {
       const q = o.tape.find(x => x.s === page.idx) || o.tape[0];
       big.replaceChildren(h('div.idx', null, h('b', null, nf(q.c)), h('em.' + tone(q.chg), null, `${sign(q.chg)} (${pc(q.pct)})`)),
         h('div.facts', null, h('span', null, 'Cao ', h('b', null, nf(q.h))), h('span', null, 'Thấp ', h('b', null, nf(q.l))), q.val > 0 && h('span', null, 'GTGD ', h('b', null, nf(q.val, 0) + ' tỷ'))),
-        h('p.note', {style: 'color:inherit;opacity:.8;margin-top:8px'}, o.live && h('i.live'), o.live ? `Đang giao dịch, cập nhật ${clock(o.at)}` : `Ngoài giờ giao dịch, số lúc ${clock(o.at)}`));
+        h('p.note', {style: 'color:inherit;opacity:.8;margin-top:8px'}, o.live && !o.lunch && h('i.live'), o.lunch ? `Nghỉ trưa, số lúc ${clock(o.at)}` : o.live ? `Đang giao dịch, cập nhật ${clock(o.at)}` : `Ngoài giờ giao dịch, số lúc ${clock(o.at)}`));
     };
     hall();
     if (!page.chart?.isConnected || page.chartOf !== page.idx) { page.chart ??= h('section'); if (page.chartOf !== page.idx) page.chart.replaceChildren(chartBox(page.idx, label(page.idx))); page.chartOf = page.idx; }

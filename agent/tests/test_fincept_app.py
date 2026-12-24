@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import time
-from datetime import date
+from datetime import date, datetime
 from urllib.parse import urlencode
 
 import pytest
@@ -398,3 +398,9 @@ def test_desk_history_uses_store_only_when_it_agrees_with_reference(monkeypatch,
     assert desk._stored("AAA")["c"] == [11, 12] and desk._stored("AAA")["t"] == index["t"]
     q["ref"] = 10  # vừa chốt quyền: tham chiếu thấp hơn giá phiên trước trong kho
     assert desk._stored("AAA") is None
+
+
+def test_lunch_break_is_not_shown_as_trading():
+    at = lambda day, h, m: datetime(2026, 12, day, h, m, tzinfo=sources.VN)  # noqa: E731
+    assert [sources.lunch(at(24, *t)) for t in ((11, 29), (11, 30), (12, 59), (13, 0))] == [False, True, True, False]
+    assert sources.in_session(at(24, 12, 0)) and not sources.lunch(at(26, 12, 0))  # 26/12 là thứ Bảy

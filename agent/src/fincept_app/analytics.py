@@ -67,7 +67,7 @@ def overview() -> dict:
     liquid = [q for q in traded if q["val"] >= 5 and q["ex"] != "UPCOM"]
     close = src.market_close()
     return {
-        "at": pack["at"], "live": src.in_session(),
+        "at": pack["at"], "live": src.in_session(), "lunch": src.lunch(),
         "tape": [_brief(rows[s]) | {"n": n, "h": rows[s]["h"], "l": rows[s]["l"]} for s, n in src.INDICES.items() if s in rows],
         "world": [{"name": g, "items": [_brief(rows[s]) | {"n": n} for s, n in names.items() if s in rows]} for g, names in src.WORLD.items()],
         "breadth": breadth, "heat": heat, "pull": pull[::-1][:8], "drag": pull[:8],

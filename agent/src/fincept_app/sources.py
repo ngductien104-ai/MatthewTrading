@@ -56,6 +56,12 @@ def in_session(at: datetime | None = None) -> bool:
     return at.weekday() < 5 and 9 <= at.hour < 15
 
 
+def lunch(at: datetime | None = None) -> bool:
+    """Nghỉ trưa 11:30 tới 13:00. Vẫn tính là trong phiên, để app tự cập nhật tiếp khi mở lại."""
+    at = at or now()
+    return in_session(at) and (11, 30) <= (at.hour, at.minute) < (13, 0)
+
+
 # ---------- bộ nhớ đệm: có số cũ thì trả ngay rồi làm mới ở nền ----------
 
 class Cache:
