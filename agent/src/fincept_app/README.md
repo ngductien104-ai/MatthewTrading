@@ -39,6 +39,14 @@ có hồ sơ IPS. Đổi hay tắt link chỉ chặn người mới. Ai bị thu
 - Trên đĩa máy này, sổ khách của website và `.fincept_app/` không được app mã hoá; cần bật BitLocker cho ổ đĩa.
 - AI Chat gửi phần dữ liệu cần cho câu hỏi tới Claude (Anthropic) để trả lời. Xsigma Chat không gửi gì tới Claude, trừ khi chủ app bấm *Hỏi Claude* trong phòng: khi đó ba câu hỏi gần nhất của khách được chép sang AI Chat để chủ app xem lại rồi mới gửi.
 
+- AI Chat đã mở dữ liệu khách thì cả cuộc trò chuyện đó mất quyền ra web (`guard.py`, Claude CLI gọi trước mỗi công cụ). Chỗ nào không chắc là dữ liệu công khai thì tính là dữ liệu khách.
+
+## Canh và nhật ký
+
+- Tác vụ Windows *FinceptTerminal Watch* chạy `watch.py` 5 phút một lần: hai app, đường vào từ Internet, và DataPro trong giờ giao dịch. Hỏng hai lượt liền thì bot báo chủ app, chạy lại thì báo tiếp.
+  Máy tắt thì không gửi được gì; tin chỉ đến khi máy bật lại.
+- Nhật ký: `.fincept_app/app.log` và `.quant_app/app.log`, quá 2 MB thì xoay sang `.1.log`.
+
 ## Bàn phân tích Portfolio
 
 SECTORS, PERF/RISK, OPTIMIZE… không được viết lại. `/desk/` nạp thẳng file JS trong thư mục website ở chế độ chỉ xem của nó, nên website sửa công thức
@@ -54,6 +62,7 @@ thì app theo. `desk-shim.js` thay nguồn dữ liệu, nơi lưu trữ và ẩn
 - Khách không có AI riêng. Khách nhắn trong thẻ *Xsigma Chat*, chủ app đọc ở *AI Chat → Khách nhắn* và tự trả lời. **Không** nối khách vào Claude Code của chủ app: điều khoản Anthropic không cho dùng gói
   đăng ký cá nhân để phục vụ người khác.
 - Gửi kèm được: biểu đồ một mã, danh mục của chính khách đó, báo cáo QuantTrading (chỉ chủ app). Câu trả lời của Claude chuyển bằng nút *Gửi khách*; khối `chart` và `stats` trong tin vẫn là hình tương tác.
+- Trả lời từng tin và gửi ảnh: cả hai bên, khách tối đa 30 ảnh trong 24 giờ (dán Ctrl+V hoặc *Gửi kèm → Ảnh*), JPG/PNG/WebP; máy chủ vẽ lại thành WebP nên mất thông tin ẩn trong file gốc, lưu ở `.fincept_app/xchat/<khách>/`.
 - Báo cáo là bản chụp lúc gửi, khách không đọc được kho QuantTrading. Biểu đồ và danh mục chỉ lưu mã, người xem tự lấy số mới theo quyền của họ.
 - Bot chỉ báo có tin mới, không kèm tên hay nội dung; đang mở phòng thì không nhắc, chưa đọc thì không nhắc dồn trong 10 phút. Khách tối đa 10 tin một phút.
 - *Thu hồi* xoá hẳn nội dung và báo cáo của tin đó trên máy. Thu hồi quyền của khách thì khách mất phòng, chủ app vẫn đọc lại được.

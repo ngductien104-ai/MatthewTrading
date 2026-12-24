@@ -304,6 +304,33 @@ def tunnel(on_url, log_path: Path, port: int = PORT) -> None:
         time.sleep(10)
 
 
+class Log:
+    """Chép mọi dòng in ra cửa sổ vào file, kèm giờ, để còn xem lại lỗi sau khi app khởi động lại."""
+
+    def __init__(self, screen, file) -> None:
+        self.screen, self.file, self.fresh = screen, file, True
+
+    def write(self, text: str) -> int:
+        for line in text.splitlines(keepends=True):
+            self.file.write((f"{time.strftime('%d/%m %H:%M:%S')} " if self.fresh else "") + line)
+            self.fresh = line.endswith("\n")
+        self.file.flush()
+        return self.screen.write(text)
+
+    def __getattr__(self, name: str):
+        return getattr(self.screen, name)
+
+
+def keep_log(path: Path, most: int = 2_000_000) -> None:
+    """Nhật ký ở `path`; quá lớn thì lúc khởi động đổi tên thành .1 và ghi file mới."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.exists() and path.stat().st_size > most:
+        path.replace(path.with_suffix(".1.log"))
+    file = open(path, "a", encoding="utf-8")
+    sys.stdout, sys.stderr = Log(sys.stdout, file), Log(sys.stderr, file)
+    print("Khởi động", flush=True)
+
+
 def die_together() -> None:
     """Đóng cửa sổ là tắt luôn đường hầm và mọi agent đang chạy, không để sót tiến trình."""
     import win32api
@@ -329,6 +356,7 @@ def main() -> None:
         sys.exit(2)
     probe.close()
     die_together()
+    keep_log(runner.DATA / "app.log")
 
     telegram = Telegram(token, int(owner))
     engine = runner.Engine()

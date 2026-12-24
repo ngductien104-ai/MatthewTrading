@@ -16,6 +16,7 @@ import socket
 import sys
 import threading
 import time
+import traceback
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -96,16 +97,18 @@ class Trial(BaseModel):
 
 
 class Item(BaseModel):
-    kind: str  # chart, book, report
+    kind: str  # chart, book, report, image
     symbol: str = ""
     pid: str = ""
     run: str = ""
     step: str = ""
+    data: str = ""  # ảnh, base64
 
 
 class Say(BaseModel):
     text: str = ""
     items: list[Item] = []
+    reply: int = 0
 
 
 def signed(token: str, owner: int) -> str:
@@ -156,6 +159,11 @@ def create_app(chats: Chats, access: Access, token: str, owner: int, quant_token
     @app.exception_handler(BadRequest)
     async def bad(_, exc):
         return JSONResponse({"detail": str(exc)}, 400)
+
+    @app.exception_handler(Exception)
+    async def broken(request, exc):
+        print(f"Lỗi ở {request.method} {request.url.path}:", "".join(traceback.format_exception(exc)[-6:]), flush=True)
+        return JSONResponse({"detail": "Máy chủ gặp lỗi, đã ghi vào nhật ký"}, 500)
 
     @app.get("/")
     def index():
@@ -405,9 +413,8 @@ def create_app(chats: Chats, access: Access, token: str, owner: int, quant_token
         out = []
         for uid, p in people.items():
             m = rooms.last(uid)
-            line = m and (m["text"] or {"report": "Báo cáo", "chart": "Biểu đồ", "book": "Danh mục"}[m["items"][0]["kind"]])
             out.append({k: p.get(k) for k in ("tg", "who", "books", "pids", "own", "closed")} | {
-                "unread": rooms.unread(uid, "master"), "at": m["at"] if m else "", "last": line[:120] if m else "", "mine": bool(m) and m["from"] == "master"})
+                "unread": rooms.unread(uid, "master"), "at": m["at"] if m else "", "last": xchat.line(m) if m else "", "mine": bool(m) and m["from"] == "master"})
         return sorted(sorted(out, key=lambda p: p["who"]), key=lambda p: (p["unread"] > 0, p["at"]), reverse=True)
 
     def side(tg: int, uid: int = Depends(who)) -> str:
@@ -419,6 +426,7 @@ def create_app(chats: Chats, access: Access, token: str, owner: int, quant_token
     def room(tg: int, me: str, after: int) -> dict:
         got = rooms.read(tg, me, after)
         rows = [{k: m.get(k) for k in ("n", "from", "at", "items", "gone")} | ({"html": TALK.render(m["text"]) if m["text"] else ""} if m["from"] == "master" else {"text": m["text"]})
+                | {"line": xchat.line(m), "re": rooms.quote(tg, m["re"]) if m.get("re") else None}
                 for m in got["messages"]]
         head = next((p for p in inbox() if p["tg"] == tg), None) if me == "master" and not after else None
         return got | {"messages": rows, "person": head}
@@ -432,6 +440,8 @@ def create_app(chats: Chats, access: Access, token: str, owner: int, quant_token
             return {"kind": "book", "pid": x.pid}
         if x.kind == "report" and me == "master":
             return {"kind": "report"} | xchat.report(x.run, x.step)
+        if x.kind == "image":
+            return xchat.picture(x.data)
         raise BadRequest("Không gửi kèm được mục này")
 
     def page(r: dict) -> dict:
@@ -458,12 +468,20 @@ def create_app(chats: Chats, access: Access, token: str, owner: int, quant_token
         if not access.enters(tg):
             raise BadRequest("Khách này không còn quyền vào app nên không nhận được tin")
         name = next((g["who"] for g in access.grants() if g["tg"] == tg), "")
-        rooms.send(tg, me, name, body.text, [attach(x, tg, me) for x in body.items])
+        if len(body.items) > xchat.MAX_ITEMS:  # chặn trước khi mở ảnh
+            raise BadRequest(f"Mỗi tin gửi kèm tối đa {xchat.MAX_ITEMS} mục")
+        if me == "client":
+            rooms.allow_images(tg, sum(x.kind == "image" for x in body.items))
+        rooms.send(tg, me, name, body.text, [attach(x, tg, me) for x in body.items], body.reply)
         return room(tg, me, after)
 
     @app.get("/api/xchat/{tg}/report/{rid}", dependencies=[Depends(side)])
     def read_report(tg: int, rid: str):
         return page(rooms.report(tg, rid))
+
+    @app.get("/api/xchat/{tg}/image/{rid}", dependencies=[Depends(side)])
+    def read_image(tg: int, rid: str):
+        return Response(rooms.image(tg, rid), media_type="image/webp")
 
     @app.post("/api/xchat/{tg}/recall/{n}", dependencies=guard)
     def recall(tg: int, n: int):
@@ -677,6 +695,7 @@ def main() -> None:
             sys.exit(2)
     quant.die_together()
     sources.DATA.mkdir(exist_ok=True)
+    quant.keep_log(sources.DATA / "app.log")
     access = Access()
     telegram = Telegram(token, int(owner), access)
     chats = Chats(on_finish=telegram.answered)

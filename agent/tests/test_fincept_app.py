@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import json
+import re
+import subprocess
+import sys
 import time
 from datetime import date, datetime, timedelta
 from urllib.parse import urlencode
@@ -15,7 +18,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from src.fincept_app import analytics, briefs, desk, ips, signals, sources  # noqa: E402
 from src.fincept_app import app as fincept  # noqa: E402
 from src.fincept_app.access import Access  # noqa: E402
-from src.fincept_app import seal  # noqa: E402
+from src.fincept_app import chat, guard, seal, watch  # noqa: E402
 from src.fincept_app.chat import Chats, describe  # noqa: E402
 from src.quant_app import auth  # noqa: E402
 
@@ -146,7 +149,7 @@ def test_every_route_is_closed_unless_opened_on_purpose(world):
               "/api/bulletin/{day}/html", "/api/portfolio/{pid}", "/api/me", "/api/desk/{pid}", "/api/desk/{pid}/quotes", "/api/desk/{pid}/notes",
               "/api/market/daily/{symbol}", "/api/market/valuation/{symbol}", "/api/market/macro/{series}", "/api/pulse",
               "/api/signals", "/api/briefs", "/api/briefs/{bid}", "/api/ips-form", "/api/ips/{pid}", "/api/own",
-              "/api/xchat/{tg}", "/api/xchat/{tg}/report/{rid}"}
+              "/api/xchat/{tg}", "/api/xchat/{tg}/report/{rid}", "/api/xchat/{tg}/image/{rid}"}
     seen = 0
     for route in world.client.app.routes:
         path = route.path
@@ -449,3 +452,41 @@ def test_brief_never_uses_a_kept_price_board(monkeypatch):
     with pytest.raises(sources.SourceError, match="chưa đủ mới"):
         briefs.make("noon")
     assert seen == [False]
+
+
+def test_chat_loses_the_web_once_it_has_seen_client_data(tmp_path):
+    query = ".venv/Scripts/python.exe agent/src/fincept_app/query.py "
+    calls = [("WebFetch", {"url": "https://x.test"}, 0), ("Bash", {"command": query + "quote FPT"}, 0), ("Read", {"file_path": str(guard.REPO / "agent/src/swarm/STANDARDS.md")}, 0),
+             ("WebSearch", {"query": "FPT"}, 0), ("Bash", {"command": query + "client p-ann"}, 0), ("WebFetch", {"url": "https://x.test"}, 2), ("WebSearch", {"query": "FPT"}, 2)]
+    mark = tmp_path / "c.private"
+    for tool, args, code in calls:
+        got = subprocess.run([sys.executable, guard.__file__, str(mark)], input=json.dumps({"tool_name": tool, "tool_input": args}).encode(), capture_output=True)
+        assert got.returncode == code, (tool, got.stderr)
+    assert subprocess.run([sys.executable, guard.__file__, str(mark)], input=b"hong", capture_output=True).returncode == 2
+    for tool, args in (("Bash", {"command": query + "market && cat Database/x"}), ("Bash", {"command": query + "portfolios"}), ("Grep", {"pattern": "x"}), ("Glob", {"pattern": "C:/x/*"}),
+                       ("Read", {"file_path": "agent/src/../../Database/x.csv"}), ("Read", {"file_path": str(guard.VAULT / "40_DanhMuc_GiaoDich/a.md")})):
+        assert guard.private(tool, args), (tool, args)
+    room = Chats(tmp_path)
+    assert "WebFetch" in " ".join(room._args("s", False, "sonnet", "low", tmp_path / "moi"))
+    assert "WebFetch" not in " ".join(room._args("s", True, "sonnet", "low", mark)) and "PreToolUse" in json.dumps(chat.settings(mark))
+
+
+def test_watch_reports_once_and_only_when_it_matters():
+    at = datetime(2026, 12, 24, 10, 0, tzinfo=sources.VN)
+    five, state, sent = timedelta(minutes=5), {}, []
+    for ok in (True, False, False, False, None, True, True):
+        state, news = watch.step(state, {"DataPro": ok}, at)
+        sent.append([n[0] for n in news])
+        at += five
+    assert sent == [[], [], ["🔴"], [], [], ["🟢"], []]
+    night = {"at": "2026-12-24T22:00:00+07:00"}
+    assert watch.step(night, {}, datetime(2026, 12, 25, 8, 0, tzinfo=sources.VN))[1] == []  # tắt qua đêm là bình thường
+    assert "22:00 24/12 đến 10:00 25/12" in watch.step(night, {}, datetime(2026, 12, 25, 10, 0, tzinfo=sources.VN))[1][0]
+
+
+def test_log_file_keeps_what_the_window_shows(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(sys, "stdout", sys.stdout)
+    monkeypatch.setattr(sys, "stderr", sys.stderr)
+    fincept.quant.keep_log(tmp_path / "app.log")
+    print("Lỗi thử")
+    assert re.search(r"^\d\d/\d\d [\d:]{8} Lỗi thử$", (tmp_path / "app.log").read_text("utf-8"), re.M)

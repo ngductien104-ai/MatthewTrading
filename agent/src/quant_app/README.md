@@ -17,7 +17,7 @@ URL tunnel đổi mỗi lần khởi động; nút menu tự cập nhật, còn 
 | `QUANT_TELEGRAM_TOKEN` | token bot |
 | `QUANT_OWNER_ID` | id Telegram của người duy nhất được dùng app |
 | `QUANT_PARALLEL` | số agent chạy cùng lúc, mặc định 2 (máy 8 GB RAM) |
-| `QUANT_PUBLIC_URL` | URL HTTPS cố định trỏ về cổng 8820; để trống thì dùng Cloudflare quick tunnel |
+| `QUANT_PUBLIC_URL` | URL HTTPS cố định trỏ về cổng 8820; để trống thì dùng Cloudflare quick tunnel. Máy này dùng Tailscale Funnel, đường `/qt` (gõ trong PowerShell: `tailscale funnel --bg --https=8443 --set-path=/qt http://127.0.0.1:8820`) |
 
 ## Cách một phiên chạy
 

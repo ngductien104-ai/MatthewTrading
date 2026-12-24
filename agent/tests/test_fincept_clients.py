@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import base64
+import io
 import json
 import sys
 import time
 from pathlib import Path
 
 import pytest
+from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).parent))
 from test_fincept_app import ANN, BOB, OWNER, TOKEN, FakeBot, let_in, world  # noqa: E402,F401
@@ -164,6 +167,52 @@ def test_recall_wipes_the_text_and_the_report(chat, tmp_path):
     assert "nhầm" not in (tmp_path / "xchat" / f"{ANN}.json").read_text("utf-8")
     chat.say(ANN, ANN, "của khách")
     assert chat(OWNER, f"/api/xchat/{ANN}/recall/2", "POST").status_code == 400  # không xoá lời của khách
+
+
+def shot(fmt="PNG", size=(40, 20), **kw) -> dict:
+    out = io.BytesIO()
+    Image.new("RGB", size, "red").save(out, fmt, **kw)
+    return {"kind": "image", "data": base64.b64encode(out.getvalue()).decode()}
+
+
+def test_owner_sends_a_picture_only_that_client_can_open(chat, tmp_path):
+    exif = Image.Exif()
+    exif[0x010E] = "bi mat trong anh"
+    assert chat.say(OWNER, ANN, "", shot("JPEG", exif=exif)).status_code == 200
+    item = chat(ANN, f"/api/xchat/{ANN}").json()["messages"][0]["items"][0]
+    assert set(item) == {"kind", "id", "w", "h"} and (item["w"], item["h"]) == (40, 20)
+    got = chat(ANN, f"/api/xchat/{ANN}/image/{item['id']}")
+    assert got.headers["content-type"] == "image/webp" and got.content[8:12] == b"WEBP" and b"bi mat" not in got.content
+    assert chat(BOB, f"/api/xchat/{ANN}/image/{item['id']}").status_code == 404
+    assert chat(BOB, f"/api/xchat/{BOB}/image/{item['id']}").status_code == 400
+    assert chat(OWNER, "/api/inbox").json()[0]["last"] == "Ảnh"
+    for bad in ({"data": "%%%"}, {"data": base64.b64encode(b"<svg onload=x>").decode()}, shot("GIF"), shot(size=(6000, 5000))):
+        assert chat.say(OWNER, ANN, "", {"kind": "image"} | bad).status_code == 400
+    assert chat.say(OWNER, ANN, "", *[shot()] * 6).status_code == 400
+    chat(OWNER, f"/api/xchat/{ANN}/recall/1", "POST")
+    assert not list((tmp_path / "xchat" / str(ANN)).glob("*.webp"))
+
+
+def test_client_pictures_reach_only_the_owner_and_have_a_daily_limit(chat, monkeypatch):
+    monkeypatch.setattr(xchat, "IMAGES_A_DAY", 3)
+    item = chat.say(ANN, ANN, "xem giúp", shot(), shot()).json()["messages"][0]["items"][0]
+    assert chat(OWNER, f"/api/xchat/{ANN}/image/{item['id']}").status_code == 200
+    assert chat(BOB, f"/api/xchat/{ANN}/image/{item['id']}").status_code == 404
+    assert chat.say(ANN, BOB, "", shot()).status_code == 404
+    assert "tối đa 3 ảnh" in chat.say(ANN, ANN, "", shot(), shot()).text
+    assert chat.say(ANN, ANN, "", shot()).status_code == 200 and chat.say(ANN, ANN, "chữ").status_code == 200
+    assert chat.say(OWNER, ANN, "", shot(), shot()).status_code == 200  # giới hạn không tính cho chủ app
+
+
+def test_reply_quotes_the_message_and_loses_it_on_recall(chat):
+    def say(uid, text, reply):
+        return chat(uid, f"/api/xchat/{ANN}", "POST", json={"text": text, "reply": reply})
+    chat.say(ANN, ANN, "Tìm điểm mua an toàn cho AAA")
+    assert say(OWNER, "**Chờ** vùng 10", 1).json()["messages"][-1]["re"] == {"n": 1, "from": "client", "line": "Tìm điểm mua an toàn cho AAA"}
+    assert say(ANN, "vâng", 2).json()["messages"][-1]["re"]["line"] == "Chờ vùng 10"
+    assert say(OWNER, "x", 99).status_code == 400
+    chat(OWNER, f"/api/xchat/{ANN}/recall/2", "POST")
+    assert "vùng 10" not in chat(ANN, f"/api/xchat/{ANN}").text and say(ANN, "x", 2).status_code == 400
 
 
 def test_messages_are_limited_and_html_stays_text(chat):
