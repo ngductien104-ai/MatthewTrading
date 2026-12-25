@@ -490,3 +490,43 @@ def test_log_file_keeps_what_the_window_shows(tmp_path, monkeypatch, capsys):
     fincept.quant.keep_log(tmp_path / "app.log")
     print("Lỗi thử")
     assert re.search(r"^\d\d/\d\d [\d:]{8} Lỗi thử$", (tmp_path / "app.log").read_text("utf-8"), re.M)
+
+
+def test_locked_drive_is_named_instead_of_a_server_error(world, monkeypatch):
+    def shut():
+        raise OSError(22, "locked", "D:/x", -2144272384)
+    monkeypatch.setattr(sources, "book_version", shut)
+    monkeypatch.setattr(world.client._transport, "raise_server_exceptions", False)
+    res = world(OWNER, "/api/pulse")
+    assert res.status_code == 503 and "BitLocker" in res.json()["detail"]
+    assert not sources.locked(FileNotFoundError(2, "x"))
+
+
+def test_morning_brief_reaches_clients_without_the_owner_parts(world, monkeypatch):
+    let_in(world, ANN, "p-ann")
+    day = sources.now().date().isoformat()
+    view = {"title": "Nhận định", "paragraphs": ["Bảo toàn vốn"], "url": "https://bao.vn/a", "source": "Báo", "published": day + "T06:40:00+07:00"}
+    monkeypatch.setattr(sources, "bulletin", lambda d=None: {"view": view})
+    monkeypatch.setattr(briefs.analytics, "overview", lambda: {"at": sources.now().isoformat()})
+    monkeypatch.setattr(briefs, "fresh_news", lambda start: [])
+    monkeypatch.setattr(briefs, "_overnight", lambda o: ("", [], "Mở đầu"))
+    monkeypatch.setattr(briefs, "story", lambda *a: {"lead": "", "points": ["Điểm"], "news": [], "watch": []})
+    monkeypatch.setattr(briefs, "near_signals", lambda: [{"s": "MAT"}])
+    monkeypatch.setattr(briefs, "care", lambda *a: [{"id": "p-bob", "name": "Khách B"}])
+    monkeypatch.setattr(briefs, "talk", lambda calls: None)
+    monkeypatch.setattr(briefs, "held_news", lambda news: [{"s": "AAA", "clients": 2}])
+    made = briefs.make("morning")
+    briefs.save(made)
+    got = world(ANN, "/api/briefs/" + made["id"])
+    assert [b["t"] for b in got.json()["blocks"]] == ["text", "view"] and "Bảo toàn vốn" in got.text
+    assert not [x for x in ("private", "trouble", "called", "Khách B", "p-bob", "MAT", "clients", "gọi trước", "đang giữ") if x in got.text]
+    assert [b["t"] for b in world(OWNER, "/api/briefs/" + made["id"]).json()["private"]] == ["calls", "held", "near"]
+
+
+def test_market_view_must_be_from_the_same_day(monkeypatch, tmp_path):
+    old = {"title": "x", "paragraphs": ["a"], "url": "https://bao.vn/a", "source": "Báo", "published": "2026-12-24T06:40:00+07:00"}
+    (tmp_path / "server").mkdir()
+    (tmp_path / "server/market_view.py").write_text(f"def fetch():\n    return {old!r}\n", "utf-8")
+    monkeypatch.setattr(sources, "FINCEPT", tmp_path)
+    monkeypatch.setattr(sources, "bulletin", lambda d=None: {"view": None})
+    assert sources.market_view("2026-12-24") == old and sources.market_view("2026-12-25") is None

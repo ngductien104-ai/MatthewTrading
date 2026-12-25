@@ -166,6 +166,7 @@ section .line{margin-inline:-18px;width:calc(100% + 36px)}
 .why1{margin:4px 0 0;padding-inline-start:18px;font-size:14px;color:var(--soft)}
 .script{margin-top:10px;padding:12px 14px;background:var(--field);border-radius:10px}.script p,.item .script p{display:block;color:var(--ink);font-size:15px;line-height:1.5;margin:0}.script p+p,.item .script p+p{margin-top:8px}
 .src{display:block;width:100%;padding:7px 0;font-size:15px;line-height:1.4}.src small{color:var(--soft)}
+.para{margin:10px 0 0}
 .only{margin-top:28px;padding-top:14px;border-top:2px solid var(--gold)}
 
 /* IPS */

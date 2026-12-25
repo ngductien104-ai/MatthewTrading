@@ -17,8 +17,7 @@ Bấm đúp `FinceptTerminal.bat` ở gốc repo. Trong `agent/.env` cần `FINC
 | Thị trường, tin tức, trang từng mã | có | có, không kèm số khách đang giữ | không |
 | Danh mục, bàn phân tích, hồ sơ và cảnh báo IPS | tất cả, kèm hàng đợi chung | chỉ của mình | không |
 | Khuyến nghị | tất cả, đăng, gỡ | chỉ khuyến nghị được bật cho khách | không |
-| Bản tin trưa, chiều | có, thêm phần về khách | phần chung | không |
-| Bản tin sáng | có | không | không |
+| Bản tin sáng, trưa, chiều | có, thêm phần về khách | phần chung | không |
 | AI Chat, QuantTrading | có | không | không |
 | Xsigma Chat | mọi phòng | chỉ phòng của mình | không |
 
@@ -43,8 +42,11 @@ có hồ sơ IPS. Đổi hay tắt link chỉ chặn người mới. Ai bị thu
 
 ## Canh và nhật ký
 
-- Tác vụ Windows *FinceptTerminal Watch* chạy `watch.py` 5 phút một lần: hai app, đường vào từ Internet, và DataPro trong giờ giao dịch. Hỏng hai lượt liền thì bot báo chủ app, chạy lại thì báo tiếp.
+- Tác vụ Windows *FinceptTerminal Watch* chạy `watch.py` 5 phút một lần: hai app, đường vào từ Internet, ổ đĩa chứa sổ khách, và DataPro trong giờ giao dịch. Hỏng hai lượt liền thì bot báo chủ app, chạy lại thì báo tiếp.
   Máy tắt thì không gửi được gì; tin chỉ đến khi máy bật lại.
+- Tác vụ Windows *FinceptTerminal Review* chạy `review.py` lúc 15:20 và 20:30: đọc báo cáo mới trong vault (chỉ đọc), rút mốc ngày và mốc giá vào `.fincept_app/reviews.json`, so với giá đóng cửa DataPro rồi nhắn
+  riêng chủ app. Mỗi mốc nhắn một lần (mốc ngày: trước 3 ngày và đúng ngày). Báo cáo về tài khoản khách chỉ báo số lượng. Bản dễ đọc: `so-su-kien.md`. Vàng, crypto, tỷ giá chưa so giá được, chỉ nhắc theo ngày.
+  Bỏ qua MOC, tin tức, bản tin, CSKH và bản nháp của từng ghế khi thư mục đã có bản kết luận.
 - Nhật ký: `.fincept_app/app.log` và `.quant_app/app.log`, quá 2 MB thì xoay sang `.1.log`.
 
 ## Bàn phân tích Portfolio
@@ -80,6 +82,7 @@ lần mở sau. Bảng hỏi IPS chờ hướng dẫn đóng rồi mới hiện.
   được. Cảnh báo tính trên máy chủ bằng `ips-engine.js` và `portfolio-engine.js` của website qua Node (`ips_check.js`).
 - **Bản tin** chạy trong app các ngày thứ Hai tới thứ Sáu: sáng 08:20, trưa 11:35, chiều 15:10; máy bật trễ thì chạy bù (tới 11:00, 14:00, 22:00). Ngày không có phiên thì bỏ bản trưa và chiều. Số do
   Python tính, Claude CLI chỉ viết lời và không có công cụ; câu nào có con số không nằm trong dữ liệu thì bị bỏ. Claude không nhận tên hay tài khoản khách. Bot chỉ báo "đã có bản tin".
+  Bản sáng kèm bài nhận định thị trường website đã lấy (`market_view` trong `bulletin.json`), giữ nguyên lời và ghi nguồn; chỉ nhận bài đăng đúng ngày.
 
 News: app hỏi lại mỗi phút khi thẻ đang mở, đọc cả các nguồn đang bật trên website.
 
@@ -97,6 +100,7 @@ News: app hỏi lại mỗi phút khi thẻ đang mở, đọc cả các nguồn
 | `own.py` | Danh mục khách mới tự nhập |
 | `xchat.py` | Xsigma Chat: phòng của từng khách, báo cáo gửi kèm |
 | `chat.py`, `query.py` | Phiên Claude CLI và công cụ tra cứu của nó |
+| `review.py` | Sổ sự kiện rút từ báo cáo và nhắc xem lại |
 | `seal.py` | Mã hoá đầu cuối |
 | `app.py` | API, cầu sang QuantTrading, bot, đường hầm |
 

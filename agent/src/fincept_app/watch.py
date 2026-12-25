@@ -46,8 +46,16 @@ def working(at: datetime) -> bool:
     return at.weekday() < 5 and (at.day, at.month) not in sources.HOLIDAYS and (8, 15) <= (at.hour, at.minute) < (15, 30)
 
 
+def unlocked() -> bool:
+    try:
+        return sources.FINCEPT.exists()
+    except OSError:
+        return False
+
+
 def look(at: datetime) -> dict[str, bool | None]:
-    out = {"FinceptTerminal": answers("http://127.0.0.1:8830/"), "QuantTrading": answers("http://127.0.0.1:8820/")}
+    out = {"FinceptTerminal": answers("http://127.0.0.1:8830/"), "QuantTrading": answers("http://127.0.0.1:8820/"),
+           "Ổ chứa sổ khách (thường do BitLocker chưa mở khoá)": unlocked()}
     for name, key in (("Đường vào FinceptTerminal từ Internet", "FINCEPT_PUBLIC_URL"), ("Đường vào QuantTrading từ Internet", "QUANT_PUBLIC_URL")):
         if url := os.getenv(key, "").strip():
             out[name] = outside(url)
@@ -68,7 +76,7 @@ def step(state: dict, seen: dict[str, bool | None], at: datetime) -> tuple[dict,
         bad[name] = 0 if ok else bad.get(name, 0) + 1
         if bad[name] >= 2 and name not in told:
             told.append(name)
-            news.append(f"🔴 {name} không trả lời. Anh kiểm tra máy tính giúp em.")
+            news.append(f"🔴 {name} không dùng được. Anh kiểm tra máy tính giúp em.")
         elif ok and name in told:
             told.remove(name)
             news.append(f"🟢 {name} đã chạy lại.")

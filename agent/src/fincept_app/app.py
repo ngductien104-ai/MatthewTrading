@@ -162,6 +162,8 @@ def create_app(chats: Chats, access: Access, token: str, owner: int, quant_token
 
     @app.exception_handler(Exception)
     async def broken(request, exc):
+        if sources.locked(exc):
+            return JSONResponse({"detail": "Kho dữ liệu trên máy chủ đang khoá (BitLocker). Chủ app cần mở khoá ổ đĩa, sau đó bấm Thử lại."}, 503)
         print(f"Lỗi ở {request.method} {request.url.path}:", "".join(traceback.format_exception(exc)[-6:]), flush=True)
         return JSONResponse({"detail": "Máy chủ gặp lỗi, đã ghi vào nhật ký"}, 500)
 
@@ -651,7 +653,7 @@ class Telegram(quant.Telegram):
         self.notify(self.owner, "📋 Có khách vừa gửi IPS. Mở app để xem hồ sơ rủi ro.", "Xem hồ sơ", "&ips=" + pid)
 
     def brief_ready(self, brief: dict) -> None:
-        """Chỉ báo là đã có; nội dung đọc trong app. Bản tin sáng chỉ báo cho chủ app."""
+        """Chỉ báo là đã có; nội dung đọc trong app. Bản tin sáng làm trước 25/12/2026 là bản riêng của chủ app nên không báo khách."""
         text = f"📰 {brief['title']} {brief['day'][8:]}/{brief['day'][5:7]} đã có."
         people = {g["tg"] for g in self.access.grants() if g["status"] == "active"} if brief["public"] else set()
         for uid in [self.owner, *(u for u in people if self.access.enters(u))]:

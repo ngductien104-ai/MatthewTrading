@@ -1,4 +1,4 @@
-"""Bản tin tự động: sáng trước giờ giao dịch (chỉ chủ app), trưa và chiều (khách cũng đọc được).
+"""Bản tin tự động: sáng trước giờ giao dịch, trưa và chiều. Khách đọc phần chung, phần về khách chỉ chủ app thấy.
 
 Số do máy tính ra, Claude chỉ viết lời. Mỗi con số trong lời phải có sẵn trong phần dữ liệu đưa cho Claude, không thì câu đó bị bỏ.
 Claude chạy không có công cụ nào vì tin trên báo có thể chứa chỉ thị giả. Phần viết cho khách không bao giờ nhận dữ liệu khách;
@@ -320,6 +320,12 @@ def held_moves(least: float = 4) -> list[dict]:
     return sorted(hit, key=lambda x: -x["clients"])[:12]
 
 
+def view_block(day: str) -> dict | None:
+    """Nhận định thị trường của báo, giữ nguyên lời và ghi nguồn."""
+    v = src.market_view(day)
+    return v and {"t": "view", "title": "Nhận định thị trường tham khảo", "head": v["title"], "items": v["paragraphs"], "url": v["url"], "site": v["source"], "at": v["published"]}
+
+
 def make(kind: str) -> dict:
     """Dựng một bản tin. `blocks` ai cũng đọc được; `private` chỉ chủ app."""
     at, trouble = src.now(), []
@@ -356,8 +362,16 @@ def make(kind: str) -> dict:
     said = attempt("phần nhận định", story, facts, news, ask, most) or {"lead": "", "points": [], "news": [], "watch": []}
     if kind == "morning" and (calls := care(said["news"], near, seen)):  # chỉ tin đã được chọn là quan trọng mới thành lý do gọi khách
         attempt("gợi ý lời gọi", talk, calls)
+    view = None
+    if kind == "morning":
+        try:
+            view = view_block(at.date().isoformat())
+        except (src.SourceError, OSError, ValueError) as exc:
+            print(f"Bản tin sáng, bài nhận định: {type(exc).__name__}: {str(exc)[:200]}", flush=True)
+        if not view:
+            trouble.append("Chưa có bài nhận định thị trường đăng hôm nay")
     tail = [{"t": "text", "title": "Diễn biến chính" if kind != "morning" else "Điểm chính", "items": said["points"]} if said["points"] else None,
-            *blocks, {"t": "news", "title": "Tin quan trọng", "items": said["news"]} if said["news"] else None,
+            view, *blocks, {"t": "news", "title": "Tin quan trọng", "items": said["news"]} if said["news"] else None,
             {"t": "text", "title": "Theo dõi tiếp", "items": said["watch"]} if said["watch"] else None]
     shown = [x for x in tail if x]
     if kind == "morning":
@@ -367,7 +381,7 @@ def make(kind: str) -> dict:
         private = [{"t": "moves", "title": "Mã khách giữ biến động từ 4%", "items": held_moves()}, {"t": "held", "title": "Tin về mã khách đang giữ", "items": held_news(news)}]
     day = at.date().isoformat()
     return {"id": f"{day}-{kind}", "kind": kind, "day": day, "at": at.isoformat(timespec="seconds"), "title": KINDS[kind][2], "lead": said["lead"] or lede,
-            "public": kind != "morning", "blocks": shown, "private": private, "trouble": trouble, "called": [c["id"] for c in calls],
+            "public": True, "blocks": shown, "private": private, "trouble": trouble, "called": [c["id"] for c in calls],
             "total": None if kind == "morning" else round(sum(x["val"] for x in o["breadth"].values()), 1)}
 
 

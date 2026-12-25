@@ -461,13 +461,14 @@ async function briefList(page, body) {
   clearTimeout(timer);
   const list = await api('briefs');
   const remake = async kind => { await api(`briefs/${kind}/make`, {}); sheet('Đang làm bản tin', h('div.in', null, h('p', null, 'Mất khoảng một phút. Xong thì bản mới tự hiện ở đây.'))); };
-  body.replaceChildren(h('div.pad', null, h('p.note', {style: 'margin-top:12px'}, master() ? 'Tự động các ngày giao dịch: sáng 08:20, trưa 11:35, chiều 15:10. Bản sáng và phần về khách chỉ mình anh thấy.' : 'Có sau mỗi buổi giao dịch: trưa khoảng 11:40, chiều khoảng 15:15.')),
+  body.replaceChildren(h('div.pad', null, h('p.note', {style: 'margin-top:12px'}, master() ? 'Tự động các ngày giao dịch: sáng 08:20, trưa 11:35, chiều 15:10. Phần về khách chỉ mình anh thấy.' : 'Có các ngày giao dịch: sáng khoảng 08:25, trưa khoảng 11:40, chiều khoảng 15:15.')),
     list.length ? h('div', null, list.map(briefRow)) : h('p.empty', null, 'Chưa có bản tin nào.'),
     master() && h('div.pad.acts2', null, [['morning', 'Làm lại bản sáng'], ['noon', 'Làm lại bản trưa'], ['close', 'Làm lại bản chiều']].map(([k, n]) => h('button.act.alt', {onclick: () => remake(k).catch(e => sheet('Chưa làm được', h('div.in', null, h('p', null, e.message))))}, n))));
 }
 const linksOf = n => h('div.meta', null, n.links.map(l => h('button.tick1', {onclick: () => openOut(l.url)}, l.site)), n.tickers.map(s => h('button.tick1', {onclick: () => open({name: 'symbol', s})}, s)));
 const BLOCKS = {
   text: b => [h('h2', null, b.title), h('ul.says', null, b.items.map(t => h('li', null, t)))],
+  view: b => [h('h2', null, b.title), h('b', null, b.head), ...b.items.map(t => h('p.para', null, t)), h('p.note', null, `Nguồn: ${b.site}, đăng ${clock(b.at)}. Quan điểm của tác giả bài báo.`), h('button.link', {onclick: () => openOut(b.url)}, 'Đọc bài gốc')],
   stats: b => draw('stats', b.items),
   chart: b => draw('chart', b.data),
   news: b => [h('h2', null, b.title), ...[...new Set(b.items.map(n => n.topic))].map(topic => [h('p.groupname', null, topic), h('div.wide0', null, b.items.filter(n => n.topic === topic).map(n =>
@@ -485,7 +486,7 @@ function brief(page) {
     const show1 = x => { const got = BLOCKS[x.t]?.(x); return got && h('section', null, got); };
     paint(backLink(), h('div.hall', null, h('h1', null, `${b.title} ${dmy(b.day)}`), h('p.note', {style: 'color:inherit;opacity:.85;margin:4px 0 10px'}, `Số liệu lúc ${clock(b.at)}`), h('p.lead', null, b.lead)),
       b.trouble?.length > 0 && h('p.warn', null, b.trouble.join('. ') + '.'),
-      b.kind === 'morning' ? [b.private?.map(show1), b.blocks.map(show1)] : [b.blocks.map(show1), b.private?.length > 0 && h('p.note.pad.only', null, 'Từ đây trở xuống chỉ mình anh thấy'), b.private?.map(show1)],
+      b.kind === 'morning' ? [b.private?.length > 0 && h('p.note.pad.only', null, 'Phần này chỉ mình anh thấy'), b.private?.map(show1), b.private?.length > 0 && h('p.note.pad.only', null, 'Từ đây trở xuống khách cũng đọc được'), b.blocks.map(show1)] : [b.blocks.map(show1), b.private?.length > 0 && h('p.note.pad.only', null, 'Từ đây trở xuống chỉ mình anh thấy'), b.private?.map(show1)],
       h('p.note.pad', {style: 'margin-top:18px'}, 'Số lấy từ DataPro, tin từ các báo có ghi nguồn. Thông tin để tham khảo, không phải khuyến nghị mua bán.'));
   });
 }
@@ -1074,7 +1075,7 @@ const TOUR = () => {
       : {tab: 'mine', at: '.hall', title: 'Danh mục của anh/chị', text: 'Giá trị, lãi lỗ hôm nay và lãi lỗ tạm tính, theo giá mới nhất. Kéo xuống để xem từng mã.'},
     !guest && {tab: 'mine', at: '.tools', title: 'Soi kỹ danh mục', text: 'Mỗi nút mở một góc nhìn: tỷ trọng ngành, hiệu quả, rủi ro.'},
     {tab: 'dash', at: '.hall', title: 'Thị trường', text: 'Chỉ số, mã nổi bật và khối ngoại. Trong bản đồ ngành, chạm một ngành để xem từng mã.'},
-    {tab: 'news', at: '.subs', title: 'Tin tức', text: 'Tin mới tự cập nhật mỗi phút. Mục Bản tin có tổng kết phiên trưa và phiên chiều.'},
+    {tab: 'news', at: '.subs', title: 'Tin tức', text: 'Tin mới tự cập nhật mỗi phút. Mục Bản tin có nhận định buổi sáng, tổng kết phiên trưa và phiên chiều.'},
     {tab: 'signals', at: '', title: 'Tín hiệu', text: 'Khuyến nghị chuyên viên gửi: giá vào, dừng lỗ, mục tiêu và giá đang ở đâu.'},
     {tab: 'xchat', at: '.box .card', title: 'Hỏi chuyên viên', text: 'Nhắn câu hỏi ở đây, bấm Gửi kèm để thêm ảnh, biểu đồ hoặc danh mục. Có trả lời thì bot Telegram báo.'},
     {tab: 'mine', at: '#cmd form', title: 'Tìm nhanh một mã', text: 'Gõ mã như FPT để xem biểu đồ, chỉ số và tin của mã đó. Gõ cả câu thì câu hỏi chuyển sang Xsigma Chat.'},

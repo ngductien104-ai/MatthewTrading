@@ -7,6 +7,7 @@ các kho file của nó ở chế độ chỉ đọc, không tạo phiên đăng
 from __future__ import annotations
 
 import csv
+import importlib.util
 import io
 import json
 import os
@@ -49,6 +50,11 @@ class SourceError(RuntimeError):
 
 def now() -> datetime:
     return datetime.now(VN)
+
+
+def locked(exc: BaseException) -> bool:
+    """Ổ chứa dữ liệu website đang bị BitLocker khoá (FVE_E_LOCKED_VOLUME)."""
+    return isinstance(exc, OSError) and (getattr(exc, "winerror", None) or 0) & 0xFFFFFFFF == 0x80310000
 
 
 HOLIDAYS = {(1, 1), (30, 4), (1, 5), (2, 9)}  # nghỉ theo dương lịch; ngày nghỉ khác nhận ra khi bảng giá không có phiên mới
@@ -319,6 +325,23 @@ def bulletin(day: str | None = None) -> dict:
     day = day or days[0]
     path = FINCEPT / f"data/news-bulletin/{TENANT}/{day}/bulletin.json"
     return cache.get(f"bulletin:{day}", 120, lambda: json.loads(path.read_text("utf-8")))
+
+
+def market_view(day: str) -> dict | None:
+    """Bài nhận định thị trường đăng đúng ngày `day`. Website lấy sẵn lúc 07:30; chưa có thì gọi chính hàm lấy bài của website."""
+    def fits(v: dict | None) -> bool:
+        return bool(v and v.get("paragraphs") and str(v.get("published"))[:10] == day and str(v.get("url")).startswith("https://"))
+    try:
+        kept = bulletin(day).get("view")
+    except SourceError:
+        kept = None
+    if fits(kept):
+        return kept
+    spec = importlib.util.spec_from_file_location("fincept_market_view", FINCEPT / "server/market_view.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    got = mod.fetch()  # lỗi mạng thì trả {"error": ...}
+    return got if fits(got) else None
 
 
 def bulletin_html(day: str) -> str:
