@@ -238,3 +238,30 @@ section .line{margin-inline:-18px;width:calc(100% + 36px)}
 .tip .acts2>[hidden]{display:none}
 [data-theme=fincept] :is(.tip,.ring){border-radius:0}[data-theme=fincept] .tip{border-color:var(--gold)}
 @media(prefers-reduced-motion:reduce){.ring{animation:none}}
+
+/* Dự Báo */
+.plan{padding:12px 6px 0;color:var(--soft);display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}.plan .acts2{margin:0}.plan.over{display:block;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:20px 18px;box-shadow:0 12px 30px rgb(0 0 0/.18)}.plan.over p{margin:8px 0 14px}.composer .card[hidden]{display:none}[data-theme=fincept] .plan.over{border-radius:0}
+.composer .minds{display:grid;grid-auto-flow:row;grid-template-columns:1fr 1fr}.composer .pill[hidden]{display:none}.panelists b{color:var(--ink)}.minds [data-k=tech]{grid-column:1/-1}.minds [aria-disabled=true]{opacity:.55;cursor:not-allowed}
+.composer .tools{flex-wrap:wrap}
+.panelists{list-style:none;padding:0;margin:14px 0 0}.panelists li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:11px 0;border-bottom:1px solid var(--line)}
+.panelists small{grid-column:1/-1;color:var(--soft);overflow-wrap:anywhere}.panelists span{color:var(--soft)}.panelists .running span{color:var(--mainink);font-weight:700}.panelists .done span{color:var(--pos)}.panelists :is(.failed,.stopped) span{color:var(--neg)}
+#nav{grid-auto-columns:minmax(max-content,1fr)}#nav button{padding-inline:3px}
+.cast .day{padding-top:6px}
+.composer .error{margin:10px 4px 0}
+.minds{margin:4px 0 6px}.minds button{display:flex;align-items:center;gap:9px;text-align:start;padding:6px 10px}.minds .ico{width:20px;height:20px}.minds .pic{flex:none}
+.minds small{line-height:1.25}
+.composer .who{flex:1 1 90px}
+.boardbox{position:relative;margin-top:14px;border-block:1px solid var(--line)}
+.board{display:block;width:100%;height:clamp(320px,52dvh,520px);touch-action:pan-y}.board.edit{touch-action:none;cursor:crosshair}
+.board:focus-visible{outline-offset:-3px}
+.zooms{position:absolute;left:8px;bottom:28px;display:flex;gap:4px}.zooms button{width:40px;height:40px;text-align:center;font-size:19px;background:var(--bg);border:1px solid var(--line);border-radius:10px;opacity:.88}
+.drawtools{display:grid;grid-template-columns:repeat(6,1fr);border-bottom:1px solid var(--line)}
+.drawtools button{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:58px;padding:7px 1px 5px;font-size:11.5px;line-height:1.2;text-align:center;color:var(--soft)}
+.drawtools [aria-pressed=true]{color:var(--mainink);font-weight:700;box-shadow:inset 0 -3px 0 var(--gold)}
+.drawtools .ico{width:22px;height:22px}
+.drawtools+.boardbox,.hall+.boardbox{margin-top:0}
+.drawbar{padding-top:10px}.drawbar .note{min-height:38px}
+.drawacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.drawacts button{min-height:44px;padding:0 13px;background:var(--field);border-radius:10px;font-size:14px;font-weight:700}
+.plainart article{padding:0}
+[data-theme=fincept] :is(.zooms button,.drawacts button,.heard){border-radius:0}[data-theme=fincept] .drawacts button{box-shadow:inset 0 0 0 1px var(--line)}
+[data-theme=fincept] .drawtools button{letter-spacing:-.05em;font-size:11px}

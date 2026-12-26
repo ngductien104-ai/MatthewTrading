@@ -19,6 +19,7 @@ Bấm đúp `FinceptTerminal.bat` ở gốc repo. Trong `agent/.env` cần `FINC
 | Khuyến nghị | tất cả, đăng, gỡ | chỉ khuyến nghị được bật cho khách | không |
 | Bản tin sáng, trưa, chiều | có, thêm phần về khách | phần chung | không |
 | AI Chat, QuantTrading | có | không | không |
+| Dự Báo | mọi câu hỏi, vẽ và gửi | chỉ câu của mình | không |
 | Xsigma Chat | mọi phòng | chỉ phòng của mình | không |
 
 Cấp quyền: mở danh mục của khách, bấm *Mời khách xem*, gửi link (một lần, hạn 7 ngày). Khách mở link thì chủ app nhận tin và duyệt trong
@@ -59,6 +60,23 @@ thì app theo. `desk-shim.js` thay nguồn dữ liệu, nơi lưu trữ và ẩn
   được VNDIRECT). Không dùng EPS của DataPro: sai với ngân hàng.
 - Mục tiêu và chỉ số tự tạo lưu trong `desk.sqlite3`, riêng từng người xem, không chung với trình duyệt mở website.
 
+## Dự Báo
+
+- Thẻ đầu tiên của app. Người hỏi chọn mã, khung nến và kỳ (nến 15 phút: 1 phiên, 1 tuần; nến 1 ngày: 1 tuần, 1 tháng, 3 tháng) và **Con người** hoặc **Quant AI**.
+- **Con người**: bot báo chủ app, chủ app mở câu hỏi, vẽ trên biểu đồ (đường xu hướng, kênh giá, hỗ trợ, kháng cự, bars pattern), viết nhận định rồi gửi. Bản nháp giữ trên máy đang vẽ. Gửi rồi vẫn sửa được.
+- **Quant AI** (`quantcast.py`): dải giá theo biến động của mã nhân với phân vị đo trên 140 mã, và xác suất chạm từng mốc. Mô hình không đoán hướng: khi kiểm chứng 2018–2026, mọi mô hình
+  đoán tăng giảm đều chỉ đúng 47–53%. Dải 80% chứa giá thật 80–82% số lần khi chấm trên 2022–2026. Đo lại: `python -m src.fincept_app.quantcast`.
+  Khung 15 phút: dải 80% chứa giá thật 80,0% (1 phiên) và 79,4% (1 tuần) khi học tới hết 2024 rồi chấm 2025–2026 trên 123 mã; từng tháng riêng lẻ dao động 66–91%.
+- **Nến 15 phút** (`bars15.py`) gộp từ nến 5 phút của DataPro, có từ khoảng giữa 2022 (VN30F1M từ 11/2017), chỉ cho chứng khoán Việt Nam. Dữ liệu trễ hơn nến ngày (hay gặp ở mã HNX) thì app báo và không dự báo.
+  Khung ngày dùng toàn bộ lịch sử DataPro có. Hội đồng nhận sẵn các file `gia_*.csv` chung cho cả năm agent.
+- **AI Technical Agent** (`panel.py`): chỉ chủ app chạy được; khách thấy mục này nhưng không chọn được, máy chủ cũng từ chối. App giao preset `technical_analysis_panel` cho QuantTrading
+  (cần `QuantTrading.bat` đang chạy, dùng tài khoản Claude đã đăng nhập trên máy, không cần API key). Agent cuối ghi `forecast.json` vào `.quant_app/casts/<id>/` và tự chạy `panel.py` để kiểm;
+  app kiểm lại lần nữa rồi mới vẽ. Phần trăm kịch bản là đánh giá của agent, chưa kiểm chứng trên quá khứ.
+- Ý tưởng dự báo phân vị lấy từ mô-đun GluonTS của AI Quant Lab, mã viết lại từ đầu: mã của Fincept Terminal là AGPL, đưa vào app cho khách dùng thì phải công khai mã. Đừng chép mã từ đó sang.
+- **Miễn phí 1 tháng, rồi Pro** (`plans.py`): tháng miễn phí tính từ câu hỏi đầu tiên của từng khách. Hết hạn thì không hỏi thêm được (máy chủ chặn), dự báo cũ vẫn xem được. Khách bấm Nâng cấp Pro thì bot báo chủ app;
+  chủ app bật Pro 1, 3, 6 hoặc 12 tháng ở trang Khách trên app. App không thu tiền. Thu hồi rồi mời lại không được thêm tháng miễn phí.
+- Mỗi khách tối đa 30 câu Quant AI và 10 câu Con người trong 24 giờ. Dữ liệu ở `.fincept_app/forecasts/`.
+
 ## Xsigma Chat
 
 - Khách không có AI riêng. Khách nhắn trong thẻ *Xsigma Chat*, chủ app đọc ở *AI Chat → Khách nhắn* và tự trả lời. **Không** nối khách vào Claude Code của chủ app: điều khoản Anthropic không cho dùng gói
@@ -94,6 +112,7 @@ News: app hỏi lại mỗi phút khi thẻ đang mở, đọc cả các nguồn
 | `analytics.py` | Toàn cảnh, danh mục, theo dõi khuyến nghị, quét kỹ thuật |
 | `desk.py`, `static/desk*` | Bàn phân tích Portfolio: chạy chính mã JS của website |
 | `signals.py` | Khuyến nghị: đăng, bật cho khách, gỡ, gộp với website |
+| `forecasts.py`, `plans.py`, `panel.py`, `bars15.py`, `quantcast.py`, `quantcast.json`, `static/board.js` | Thẻ Dự Báo, mô hình vùng giá, biểu đồ vẽ được |
 | `ips.py`, `ips_check.js` | Bảng hỏi IPS, hồ sơ rủi ro, cảnh báo |
 | `briefs.py` | Bản tin sáng, trưa, chiều và đồng hồ chạy |
 | `access.py` | Link mời, link dùng thử, duyệt, thu hồi |

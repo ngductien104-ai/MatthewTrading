@@ -18,6 +18,7 @@ import threading
 import time
 import traceback
 from pathlib import Path
+from typing import Annotated, Literal
 from urllib.parse import urlencode
 
 import httpx
@@ -27,9 +28,9 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from markdown_it import MarkdownIt
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from src.fincept_app import analytics, briefs, desk, ips, own as own_book, sources, xchat
+from src.fincept_app import analytics, briefs, desk, forecasts, ips, plans as plan_book, own as own_book, sources, xchat
 from src.fincept_app import signals as board
 from src.fincept_app.access import Access, tg_user
 from src.fincept_app.chat import Chats
@@ -111,15 +112,65 @@ class Say(BaseModel):
     reply: int = 0
 
 
+Number = Annotated[float, Field(allow_inf_nan=False)]
+
+
+class Drawing(BaseModel):
+    t: Literal["line", "channel", "support", "resist", "bars"]
+    p: list[tuple[Number, Number]] = Field(max_length=3)
+    a: int = 0  # đoạn nến được chép, chỉ dùng cho "bars"
+    b: int = 0
+    kx: Number = Field(1, ge=.2, le=5)
+    ky: Number = Field(1, ge=.05, le=8)
+    flip: bool = False
+    mirror: bool = False
+
+
+class Cast(BaseModel):
+    symbol: str
+    h: int
+    tf: Literal["1d", "15m"] = "1d"
+    mode: str
+    text: str = ""
+    model: Literal["opus", "sonnet"] = "sonnet"
+
+
+class Pro(BaseModel):
+    months: int
+
+
+class Drawn(BaseModel):
+    trend: Literal["up", "flat", "down"]
+    note: str = Field("", max_length=8000)
+    first: str
+    last: str
+    drawings: list[Drawing] = Field([], max_length=40)
+
+
 def signed(token: str, owner: int) -> str:
     """initData cho QuantTrading: cùng chủ, ký bằng token bot của app đó."""
     fields = {"auth_date": str(int(time.time())), "user": json.dumps({"id": owner})}
     return urlencode(fields | {"hash": auth.sign(fields, token)})
 
 
+def to_quant(token: str, owner: int):
+    """Gọi API QuantTrading trên cùng máy, thay mặt chủ app."""
+    def call(path: str, body: dict) -> dict:
+        try:
+            r = httpx.post(f"http://127.0.0.1:{quant.PORT}{path}", json=body, timeout=30, trust_env=False, headers={"Authorization": "tma " + signed(token, owner)})
+        except httpx.HTTPError:
+            raise BadRequest("QuantTrading chưa chạy trên máy. Hãy mở QuantTrading.bat rồi thử lại") from None
+        if r.status_code != 200:
+            raise BadRequest(f"QuantTrading không nhận việc: {r.json().get('detail', r.status_code) if 'json' in r.headers.get('content-type', '') else r.status_code}")
+        return r.json()
+    return call
+
+
 def create_app(chats: Chats, access: Access, token: str, owner: int, quant_token: str = "", telegram=None, clock: briefs.Clock | None = None,
-               rooms: xchat.Rooms | None = None) -> FastAPI:
+               rooms: xchat.Rooms | None = None, casts: forecasts.Forecasts | None = None, plans: plan_book.Plans | None = None) -> FastAPI:
+    plans = plans or plan_book.Plans(access.path.parent)
     rooms = rooms or xchat.Rooms(access.path.parent)
+    casts = casts or forecasts.Forecasts(access.path.parent, quant=to_quant(quant_token, owner))
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
     def who(authorization: str = Header("")) -> int:
@@ -302,7 +353,8 @@ def create_app(chats: Chats, access: Access, token: str, owner: int, quant_token
         """App hỏi mỗi phút: có sổ mới, tín hiệu mới, bản tin mới hay tin nhắn mới không."""
         last = briefs.listing(uid == owner)[:1]
         return {"book": sources.book_version(), "signals": [s["signalId"] for s in board.active(uid != owner)], "brief": last[0]["id"] + last[0]["at"] if last else "",
-                "unread": sum(p["unread"] > 0 for p in inbox()) if uid == owner else rooms.unread(uid, "client")}
+                "unread": sum(p["unread"] > 0 for p in inbox()) if uid == owner else rooms.unread(uid, "client"),
+                "casts": casts.waiting() if uid == owner else casts.fresh(uid)}
 
     # ---------- IPS: khách chỉ chạm được hồ sơ của mình, hàng đợi chung chỉ dành cho chủ app ----------
 
@@ -385,7 +437,7 @@ def create_app(chats: Chats, access: Access, token: str, owner: int, quant_token
         people: dict[int, dict] = {}
         for g in access.grants():
             if g["status"] == "active":
-                p = people.setdefault(g["tg"], {"tg": g["tg"], "who": g["who"], "seen": g["seen"], "books": [], "pids": [], "own": ""})
+                p = people.setdefault(g["tg"], {"tg": g["tg"], "who": g["who"], "seen": g["seen"], "books": [], "pids": [], "own": "", "plan": plans.state(g["tg"])})
                 if own_book.is_own(g["pid"]):
                     p["own"], p["gid"], p["symbols"] = g["pid"], g["id"], len(own_book.find(g["pid"])["assets"])
                 else:
@@ -397,6 +449,15 @@ def create_app(chats: Chats, access: Access, token: str, owner: int, quant_token
 
     @app.get("/api/clients", dependencies=guard)
     def list_clients():
+        return clients()
+
+    @app.post("/api/clients/{tg}/pro", dependencies=guard)
+    def set_pro(tg: int, body: Pro):
+        if not access.enters(tg):
+            raise BadRequest("Người này không còn trong app")
+        state = plans.set_pro(tg, body.months)
+        if telegram and body.months:
+            telegram.pro_opened(tg, state["until"])
         return clients()
 
     @app.post("/api/trial", dependencies=guard)
@@ -489,6 +550,75 @@ def create_app(chats: Chats, access: Access, token: str, owner: int, quant_token
     def recall(tg: int, n: int):
         rooms.recall(tg, n)
         return {}
+
+    # ---------- Dự Báo: khách chỉ thấy câu hỏi của mình, chỉ chủ app vẽ và gửi được ----------
+
+    def cast_of(fid: str, uid: int = Depends(who)) -> dict:
+        try:
+            return casts.find(fid, None if uid == owner else uid)
+        except KeyError:
+            raise HTTPException(404, "Không thấy dự báo này") from None
+
+    def cast_row(f: dict, uid: int) -> dict:
+        return {k: f.get(k) for k in ("id", "symbol", "h", "mode", "text", "at", "answered", "status", "trend", "mine")} | {"tf": f.get("tf", "1d"),
+            "fresh": f["tg"] == uid and not f["seen"]} | ({"who": f["who"]} if uid == owner else {})
+
+    def cast_page(f: dict, uid: int) -> dict:
+        page = cast_row(f, uid) | {k: f.get(k) for k in ("bars", "slots", "quant", "drawings", "error", "headline", "plan", "run", "model")}
+        if f["mode"] == "tech":
+            return page | {"wait": forecasts.WAIT["tech"], "steps": casts.steps(f) if f["status"] == "waiting" else [], "html": quant.MARKDOWN.render(f.get("note", ""))}
+        return page | {"wait": forecasts.WAIT[f["mode"]], "html": TALK.render(f["note"]) if f.get("note") else ""} | ({"note": f.get("note", "")} if uid == owner else {})
+
+    @app.get("/api/bars/{symbol}", dependencies=member)
+    def cast_bars(symbol: str, tf: Literal["1d", "15m"] = "1d"):
+        got, marks = forecasts.bars(known(symbol), tf)
+        return {"bars": got, "slots": marks}
+
+    @app.get("/api/plan")
+    def my_plan(uid: int = Depends(who)):
+        return {"kind": "owner"} if uid == owner else plans.state(uid)
+
+    @app.post("/api/plan/ask")
+    def ask_pro(uid: int = Depends(who)):
+        if uid != owner and plans.ask(uid) and telegram:
+            telegram.pro_asked()
+        return my_plan(uid)
+
+    @app.get("/api/casts")
+    def list_casts(uid: int = Depends(who)):
+        return [cast_row(f, uid) for f in casts.listing(None if uid == owner else uid)]
+
+    @app.post("/api/casts")
+    def ask_cast(body: Cast, uid: int = Depends(who)):
+        if body.mode == "tech" and uid != owner:
+            raise HTTPException(403, "AI Technical Agent chưa mở cho tài khoản khách")
+        name = "" if uid == owner else next((g["who"] for g in access.grants() if g["tg"] == uid), "")
+        if uid != owner:
+            plans.check(uid)
+        f = casts.ask(uid, name, known(body.symbol.strip().upper()), body.h, body.mode, body.text, uid == owner, body.model, body.tf)
+        if uid != owner:
+            plans.begin(uid)  # tháng miễn phí tính từ câu hỏi đầu tiên gửi được
+        return cast_row(f, uid)
+
+    @app.get("/api/casts/{fid}")
+    def read_cast(f: dict = Depends(cast_of), uid: int = Depends(who)):
+        page = cast_page(f, uid)
+        casts.look(f, uid)
+        return page
+
+    @app.post("/api/casts/{fid}/stop", dependencies=guard)
+    def stop_cast(f: dict = Depends(cast_of)):
+        casts.stop(f)
+        return {}
+
+    @app.post("/api/casts/{fid}/resume", dependencies=guard)
+    def resume_cast(f: dict = Depends(cast_of), uid: int = Depends(who)):
+        casts.resume(f)
+        return cast_row(f, uid)
+
+    @app.post("/api/casts/{fid}/answer", dependencies=guard)
+    def answer_cast(body: Drawn, f: dict = Depends(cast_of), uid: int = Depends(who)):
+        return cast_page(casts.answer(f["id"], body.trend, body.note, body.first, body.last, [d.model_dump() for d in body.drawings]), uid)
 
     @app.get("/api/signals")
     def signals(uid: int = Depends(who)):
@@ -666,6 +796,21 @@ class Telegram(quant.Telegram):
         else:
             self.notify(uid, "💬 Xsigma vừa trả lời anh/chị. Mở app để đọc.", "Mở Xsigma Chat", "&xchat=1")
 
+    def pro_asked(self) -> None:
+        self.notify(self.owner, "⭐ Có khách muốn nâng cấp Pro cho thẻ Dự Báo.", "Xem khách", "&access=1")
+
+    def pro_opened(self, uid: int, until: str) -> None:
+        self.notify(uid, f"⭐ Gói Pro của thẻ Dự Báo đã mở, dùng tới {until[8:]}/{until[5:7]}/{until[:4]}.", "Mở Dự báo", "")
+
+    def cast(self, kind: str, f: dict) -> None:
+        """Chỉ báo có việc; mã, câu hỏi và tên khách đọc trong app."""
+        if kind == "asked":
+            self.notify(self.owner, "📈 Có khách vừa nhờ anh dự báo giá.", "Mở để vẽ", "&cast=" + f["id"])
+        elif f["mode"] == "tech":
+            self.notify(self.owner, "📐 AI Technical Agent đã vẽ xong dự báo." if f["status"] == "done" else "⚠️ AI Technical Agent dừng giữa chừng.", "Xem dự báo", "&cast=" + f["id"])
+        elif self.access.enters(f["tg"]):
+            self.notify(f["tg"], "📈 Dự báo anh/chị yêu cầu đã có. Mở app để xem.", "Xem dự báo", "&cast=" + f["id"])
+
     def answered(self, chat: dict, reply: dict) -> None:
         """Tin nhắn bot nằm lại trên máy chủ Telegram, nên không trích câu hỏi hay câu trả lời: trong đó có thể có dữ liệu khách."""
         text = "💬 Claude đã trả lời xong. Mở app để đọc." if reply["status"] == "done" else "⚠️ Claude chưa trả lời được. Mở app để xem lý do."
@@ -702,7 +847,8 @@ def main() -> None:
     telegram = Telegram(token, int(owner), access)
     chats = Chats(on_finish=telegram.answered)
     clock = briefs.Clock(telegram.brief_ready)
-    app = Sealed(create_app(chats, access, token, int(owner), os.getenv("QUANT_TELEGRAM_TOKEN", "").strip(), telegram, clock, xchat.Rooms(on_message=telegram.xchat)), load_key(sources.DATA / "seal.key"))
+    app = Sealed(create_app(chats, access, token, int(owner), os.getenv("QUANT_TELEGRAM_TOKEN", "").strip(), telegram, clock, xchat.Rooms(on_message=telegram.xchat),
+                            forecasts.Forecasts(on_event=telegram.cast, quant=to_quant(os.getenv("QUANT_TELEGRAM_TOKEN", "").strip(), int(owner)))), load_key(sources.DATA / "seal.key"))
     telegram.key = app.key
     fixed = os.getenv("FINCEPT_PUBLIC_URL", "").strip().rstrip("/")
     if fixed:

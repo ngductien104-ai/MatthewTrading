@@ -149,7 +149,8 @@ def test_every_route_is_closed_unless_opened_on_purpose(world):
               "/api/bulletin/{day}/html", "/api/portfolio/{pid}", "/api/me", "/api/desk/{pid}", "/api/desk/{pid}/quotes", "/api/desk/{pid}/notes",
               "/api/market/daily/{symbol}", "/api/market/valuation/{symbol}", "/api/market/macro/{series}", "/api/pulse",
               "/api/signals", "/api/briefs", "/api/briefs/{bid}", "/api/ips-form", "/api/ips/{pid}", "/api/own",
-              "/api/xchat/{tg}", "/api/xchat/{tg}/report/{rid}", "/api/xchat/{tg}/image/{rid}"}
+              "/api/xchat/{tg}", "/api/xchat/{tg}/report/{rid}", "/api/xchat/{tg}/image/{rid}",
+              "/api/bars/{symbol}", "/api/casts", "/api/casts/{fid}", "/api/plan", "/api/plan/ask"}
     seen = 0
     for route in world.client.app.routes:
         path = route.path

@@ -3,7 +3,7 @@
 const tg = window.Telegram?.WebApp;
 const $ = id => document.getElementById(id);
 const view = $('view'), nav = $('nav'), cmd = $('cmd'), quantBox = $('quant'), deskBox = $('desk');
-let me = {role: ''}, symbols = [], stack = [], timer, sheetEl = null, chatFrom = '', beat = null;
+let me = {role: ''}, symbols = [], stack = [], timer, sheetEl = null, chatFrom = '', beat = null, named = Promise.resolve();
 const master = () => me.role === 'master';
 const memory = {
   get(k, d) { try { return localStorage.getItem(k) || d; } catch { return d; } },
@@ -102,9 +102,10 @@ const sure = text => new Promise(ok => tg?.initData && tg.showConfirm ? tg.showC
 
 /* ---------- điều hướng ---------- */
 const TABS = {
+  cast: ['candles', 'Dự báo'],
   dash: ['chart', 'Dashboard'], news: ['news', 'News'], book: ['pie', 'Portfolio'], signals: ['bolt', 'Signals'], quant: ['team', 'Quant'], chat: ['spark', 'AI Chat'],
   mine: ['pie', 'Danh mục'], xchat: ['chat', 'Xsigma Chat']};
-const roots = () => master() ? ['dash', 'news', 'book', 'signals', 'quant', 'chat'] : ['mine', 'dash', 'news', 'signals', 'xchat'];
+const roots = () => master() ? ['cast', 'dash', 'news', 'book', 'signals', 'quant', 'chat'] : ['cast', 'mine', 'dash', 'news', 'signals', 'xchat'];
 const alive = page => stack.at(-1) === page;
 const paint = (...kids) => view.replaceChildren(...kids.flat(3).filter(Boolean));
 function backButton() {
@@ -240,6 +241,197 @@ function chartBox(symbol, name = symbol.replace(/^G-/, '')) {
   };
   go(first);
   return h('div', null, chips(['1D', '1M', '3M', '6M', '1Y'].map(s => [s, s]), first, go, 'spans'), box);
+}
+
+/* ---------- Dự Báo: hỏi một mã, Con người vẽ tay hoặc Quant AI trả lời ---------- */
+const SPAN = {1: '1 phiên', 5: '1 tuần', 22: '1 tháng', 66: '3 tháng'}, FRAME = {'1d': 'nến 1 ngày', '15m': 'nến 15 phút'};
+const asOf = b => b.length > 10 ? `${b.slice(11)} ${dmy(b)}` : dmy(b);
+const TREND = {up: ['Xu hướng tăng', 'up', 'Tăng'], flat: ['Đi ngang', 'flat', 'Đi ngang'], down: ['Xu hướng giảm', 'down', 'Giảm']};
+const castDraft = {text: '', symbol: '', chosen: false};
+const bare = s => s.replace(/^G-/, '');
+/* mã nhắc trong câu hỏi: viết hoa, hoặc đứng sau chữ "mã", "cổ phiếu" */
+function spot(text) {
+  const has = s => symbols.some(x => x[0] === s), t = plain(text);
+  for (const w of text.match(/[A-Za-z0-9]{3,}/g) || []) if (w === w.toUpperCase() && has(w)) return w;
+  const after = t.match(/(?:\bma|co phieu)\s+([a-z0-9]{3,8})\b/)?.[1]?.toUpperCase() || (/^[a-z0-9]{3,8}$/.test(t.trim()) ? t.trim().toUpperCase() : '');
+  if (after && has(after)) return after;
+  return /vn-?index/.test(t) ? 'VNINDEX' : /\bvn30\b/.test(t) ? 'VN30INDEX' : '';
+}
+const MIND = {human: ['user', 'Con người'], quant: ['chip', 'Quant AI'], tech: ['team', 'AI Technical Agent']};
+const castState = f => f.status === 'waiting' ? f.mode === 'human' ? master() && !f.mine ? 'Chờ anh dự báo' : f.mine ? 'Đang vẽ dở' : 'Đang chờ chuyên viên' : 'Đang phân tích' : f.status === 'failed' ? 'Chưa phân tích được' : f.trend ? TREND[f.trend][0] : 'Đã có kết quả';
+const castRow = f => h('button.brief', {onclick: () => open({name: 'castOne', id: f.id})}, h('span.tile.mini', null, icon(MIND[f.mode][0])),
+  h('span', null, h('b', null, `${bare(f.symbol)}, ${SPAN[f.h]}`), h('small', null, [f.who, castState(f), f.tf === '15m' && 'Nến 15 phút', f.text].filter(Boolean).join('. '))),
+  h('span.side', null, h('small', null, ago(f.answered || f.at)), f.fresh && h('em', null, 'Mới')));
+/* gói dùng Dự Báo của khách: 1 tháng miễn phí từ câu hỏi đầu tiên, rồi cần Pro */
+const planText = p => ({new: 'Miễn phí 1 tháng, tính từ câu hỏi đầu tiên', trial: `Đang dùng miễn phí tới ${dmy(p.until)}, còn ${p.left} ngày`, pro: `Gói Pro, dùng tới ${dmy(p.until)}`, over: `${p.was_pro ? 'Gói Pro' : 'Tháng miễn phí'} đã hết ngày ${dmy(p.until)}`})[p.kind];
+function planBox(plan, redraw) {
+  const over = plan.kind === 'over', soon = plan.kind === 'pro' && plan.left <= 7, asked = plan.asked && Date.now() - new Date(plan.asked) < 3 * 86400e3;
+  const ask = h('button.act' + (over ? '' : '.alt'), {onclick: async () => { ask.disabled = true; try { redraw(await api('plan/ask', {})); } catch (e) { ask.disabled = false; sheet('Chưa gửi được', h('div.in', null, h('p', null, e.message))); } }}, icon('spark'), soon || plan.was_pro ? 'Gia hạn Pro' : 'Nâng cấp Pro');
+  return h('div.plan' + (over ? '.over' : ''), null, over ? h('h2', null, planText(plan)) : h('p', null, planText(plan)), over && h('p', null, 'Nâng cấp Pro để hỏi tiếp Con người và Quant AI. Các dự báo đã có vẫn xem được bên dưới.'),
+    (over || soon || plan.kind === 'trial') && (asked ? h('p.note', {role: 'status'}, 'Đã gửi yêu cầu Pro. Xsigma sẽ liên hệ với anh/chị, bot báo khi gói được mở.') : h('div.acts2', null, ask)));
+}
+function cast(page) {
+  const d = castDraft, now = new Date(), hour = now.getHours(), day = now.toLocaleDateString('vi-VN', {weekday: 'long', day: 'numeric', month: 'numeric'}), you = master() ? 'anh' : 'anh/chị';
+  const error = h('p.error', {role: 'alert', hidden: true}), warn = t => { error.textContent = t || ''; error.hidden = !t; };
+  const grow = () => { text.style.height = 'auto'; text.style.height = Math.min(text.scrollHeight, innerHeight * .3) + 'px'; };
+  const text = h('textarea', {rows: 2, maxlength: 1000, 'aria-label': 'Câu hỏi dự báo', placeholder: `${master() ? 'Anh' : 'Anh/chị'} muốn dự báo mã nào? Ví dụ: HPG một tháng tới đi về đâu?`,
+    oninput: () => { d.text = text.value; if (!d.chosen) d.symbol = spot(d.text); warn(); grow(); draw(); }});
+  text.value = d.text;
+  let pick = memory.get('ft.cast.span', '1d:22'), mode = memory.get('ft.cast.mode', 'quant'), brain = memory.get('ft.cast.model', 'sonnet');
+  if (!MIND[mode] || mode === 'tech' && !master()) mode = 'quant';
+  const SPANS = [['15m:1', 'Nến 15 phút, 1 phiên tới', 'Tới cùng giờ phiên sau', 'clock'], ['15m:5', 'Nến 15 phút, 1 tuần tới', '5 phiên giao dịch', 'clock'], ['1d:5', 'Nến 1 ngày, 1 tuần tới', '5 phiên giao dịch', 'candles'], ['1d:22', 'Nến 1 ngày, 1 tháng tới', '22 phiên giao dịch', 'candles'], ['1d:66', 'Nến 1 ngày, 3 tháng tới', '66 phiên, vùng giá rộng hơn nhiều', 'candles']];
+  if (!SPANS.some(x => x[0] === pick)) pick = '1d:22';
+  const code = h('button.pill.who', {'aria-haspopup': 'dialog', onclick: () => { warn(); pickSymbol(x => { d.symbol = x.symbol; d.chosen = true; draw(); }, 'Dự báo mã nào?'); }});
+  const span = h('button.pill', {'aria-haspopup': 'dialog', onclick: () => choose('Khung nến và kỳ dự báo', SPANS, pick, v => { pick = v; memory.set('ft.cast.span', v); draw(); })});
+  const minds = h('div.seg.minds', {role: 'group', 'aria-label': 'Ai sẽ dự báo'}, [['human', 'user', 'Con người', master() ? 'Anh tự vẽ trên biểu đồ' : 'Chuyên viên vẽ trên biểu đồ'], ['quant', 'chip', 'Quant AI', 'Mô hình định lượng'], ['tech', 'team', 'AI Technical Agent', master() ? 'Hội đồng 6 agent phân tích rồi vẽ biểu đồ' : 'Chưa mở cho tài khoản khách']]
+    .map(([k, i, name, hint]) => h('button', {'data-k': k, 'aria-disabled': k === 'tech' && !master() ? 'true' : null, onclick: () => { if (k === 'tech' && !master()) { warn('AI Technical Agent chưa mở cho tài khoản khách. Anh/chị chọn Con người hoặc Quant AI giúp em.'); return; } warn(); mode = k; memory.set('ft.cast.mode', k); draw(); }}, icon(i), h('span', null, name, h('small', null, hint)))));
+  const model = h('button.pill', {'aria-haspopup': 'dialog', onclick: () => choose('Model cho hội đồng', [['sonnet', 'Sonnet', 'Cân bằng, đỡ tốn hạn mức', 'spark'], ['opus', 'Opus', 'Sâu nhất, tốn hạn mức hơn', 'spark']], brain, v => { brain = v; memory.set('ft.cast.model', v); draw(); })});
+  const draw = () => {
+    model.hidden = mode !== 'tech'; model.replaceChildren(icon('spark'), h('span', null, brain === 'opus' ? 'Opus' : 'Sonnet'), icon('down'));
+    code.replaceChildren(icon('candles'), h('span', null, d.symbol ? bare(d.symbol) : 'Chọn mã'), icon('down')); code.classList.toggle('none', !d.symbol);
+    const [tf, n] = pick.split(':');
+    span.replaceChildren(icon('clock'), h('span', null, `${tf === '15m' ? '15 phút' : 'Ngày'}, ${SPAN[n]}`), icon('down')); span.setAttribute('aria-label', `Khung ${FRAME[tf]}, dự báo ${SPAN[n]} tới`);
+    for (const b of minds.children) b.setAttribute('aria-pressed', String(b.dataset.k === mode));
+  };
+  const send = h('button.send', {'aria-label': 'Gửi yêu cầu dự báo', onclick: async () => {
+    send.disabled = true;
+    if (!symbols.length) { await named; if (!symbols.length) await api('symbols').then(s => { symbols = s; }).catch(() => {}); } // vừa mở app, danh sách mã chưa về
+    if (!d.symbol) { d.symbol = spot(d.text); draw(); }
+    if (!d.symbol) { send.disabled = false; warn(`${master() ? 'Anh' : 'Anh/chị'} chọn mã cần dự báo trước giúp em.`); return; }
+    warn();
+    try { const f = await api('casts', {symbol: d.symbol, tf: pick.split(':')[0], h: +pick.split(':')[1], mode, text: d.text, model: brain}); Object.assign(d, {text: '', symbol: '', chosen: false}); page.plan = null; if (alive(page)) open({name: 'castOne', id: f.id}); }
+    catch (e) { warn(e.message); }
+    send.disabled = false;
+  }}, icon('send'));
+  const box = h('div'), name = tg?.initDataUnsafe?.user?.first_name, asking = h('div.card', null, text, minds, h('div.tools', null, code, span, model, send)), slot = h('div'), card = h('div.composer', null, asking, error, slot);
+  paint(h('div.top.home.cast', null, h('p.day', null, day[0].toUpperCase() + day.slice(1)), h('h1', null, h('span', null, `Chào buổi ${hour < 11 ? 'sáng' : hour < 13 ? 'trưa' : hour < 18 ? 'chiều' : 'tối'},`), ' ', h('em', null, name || you)), pic(ART.hero, 'heroBox')),
+    card, box);
+  const limit = p => { page.plan = p; slot.replaceChildren(planBox(p, limit)); asking.hidden = p.kind === 'over'; };
+  if (!master()) { if (page.plan) limit(page.plan); api('plan').then(p => { if (alive(page)) limit(p); }).catch(() => {}); }
+  draw(); grow();
+  const fill = list => {
+    const wait = master() ? list.filter(f => f.mode === 'human' && f.status === 'waiting' && !f.mine) : [], rest = list.filter(f => !wait.includes(f));
+    box.replaceChildren(...[wait.length > 0 && h('section', null, h('h2', null, `Khách chờ anh dự báo (${wait.length})`), h('div.wide0', null, wait.map(castRow))),
+      rest.length > 0 && h('section', null, h('h2', null, master() ? 'Đã dự báo' : 'Dự báo của anh/chị'), h('div.wide0', null, rest.map(castRow))),
+      !list.length && h('section', null, h('p.note', null, h('b', null, 'Con người: '), master() ? 'anh vẽ dự báo trên biểu đồ rồi gửi cho khách.' : 'chuyên viên trực tiếp vẽ dự báo trên biểu đồ của mã rồi gửi lại.'), h('p.note.para', null, h('b', null, 'Quant AI: '), 'mô hình cho vùng giá có thể đi tới và xác suất chạm từng mốc, thường xong trong chưa tới một phút.'), master() && h('p.note.para', null, h('b', null, 'AI Technical Agent: '), 'năm trường phái kĩ thuật phân tích riêng, agent thứ sáu tổng hợp và vẽ đường giá dự báo, mất khoảng 15–30 phút.'))].filter(Boolean));
+    settle(page);
+  };
+  if (page.data) fill(page.data);
+  named.then(() => { if (alive(page) && !d.chosen && d.text) { d.symbol = spot(d.text); draw(); } });
+  api('casts').then(r => { if (alive(page)) { page.data = r; fill(r); } }).catch(e => { if (alive(page) && !page.data) box.replaceChildren(h('p.empty', null, e.message)); });
+}
+
+const zoomer = b => h('div.zooms', null, [['−', 'Thu nhỏ', () => b.zoom(1.3)], ['+', 'Phóng to', () => b.zoom(.77)], ['↺', 'Về khung ban đầu', () => b.fit()]].map(([t, n, go]) => h('button', {'aria-label': n, onclick: go}, t)));
+const castHead = f => h('div.hall', null, h('div.head', null, h('h1', null, `${bare(f.symbol)}, ${SPAN[f.h]} tới`), f.trend && h('b.' + TREND[f.trend][1], null, TREND[f.trend][0])), f.text && h('p', null, f.text),
+  h('p.note', {style: 'color:inherit;opacity:.85;margin-top:6px'}, [f.who, MIND[f.mode][1], FRAME[f.tf], clock(f.answered || f.at)].filter(Boolean).join(', ')));
+function quantView(f) {
+  const q = f.quant, name = bare(f.symbol), end = q.fan.at(-1), d = q.price < 1000 ? 2 : 0, n = v => nf(v, d), board = BOARD(h, {bars: f.bars, slots: f.slots, fan: q.fan}), ma = f.tf === '15m' ? 'MA20 và MA50 của nến 15 phút' : 'MA20 và MA50';
+  const marks = [...q.resist.map(x => ['Kháng cự', x]), ...q.support.map(x => ['Hỗ trợ', x])].sort((a, b) => b[1].price - a[1].price);
+  return [h('section', null, h('p.lead', null, `Sau ${SPAN[f.h]}, 8 trên 10 khả năng ${name} nằm trong khoảng `, h('b', null, `${n(end[0])} – ${n(end[4])}`), `. Giá lúc phân tích: ${n(q.price)}.`)),
+    h('div.boardbox', null, board.el, zoomer(board)),
+    h('section', null, h('p.note', null, 'Dải đậm: 5 trên 10 khả năng. Dải nhạt: 8 trên 10. Đường đứt: mức giữa.'),
+      h('h2', {style: 'margin-top:20px'}, 'Xu hướng'), h('p', null, `Hiện tại ${name} `, h('b.' + TREND[q.trend][1], null, {up: `đang tăng, giá trên ${ma}`, down: `đang giảm, giá dưới ${ma}`, flat: 'chưa rõ xu hướng, giá nằm giữa các đường trung bình'}[q.trend]), '.'),
+      h('p.para', null, `Về ${SPAN[f.h]} tới, không bên nào trội hẳn: trong quá khứ giá cổ phiếu tăng sau ${SPAN[f.h]} ở ${q.up}% số lần. Vì vậy nên chuẩn bị cho cả hai phía thay vì đặt cược một chiều.`)),
+    marks.length > 0 && h('section', null, h('h2', null, `Khả năng chạm mốc trong ${SPAN[f.h]}`), marks.map(([t, x]) => h('div.rule', null, h('span', null, `${t} ${n(x.price)}`), h('b', null, `khoảng ${x.touch}%`), h('div.track', null, h('i', {style: `width:${+x.touch}%;background:var(${t === 'Hỗ trợ' ? '--pos' : '--neg'})`}))))),
+    h('section', null, h('h2', null, 'Kế hoạch tham khảo'), h('ul.says', null,
+      h('li', null, h('b', null, 'Đang giữ: '), `dưới ${n(end[0])} là kịch bản xấu, chỉ khoảng 1 trên 10. Nên định sẵn mức cắt lỗ trước khi giá tới đó.`),
+      h('li', null, h('b', null, 'Muốn mua: '), `vùng ${n(end[0])} – ${n(end[1])} là phía thấp của dải. Mua trên ${n(end[3])} là đang trả giá ở phía cao.`),
+      h('li', null, h('b', null, 'Muốn chốt lời: '), `vùng ${n(end[3])} – ${n(end[4])} là phía cao của dải trong ${SPAN[f.h]}.`))),
+    h('section', null, h('h2', null, 'Độ tin cậy'), h('p', null, `Thử lại trên chính ${name} từ năm ${q.past.since}: giá thật nằm trong dải ${q.past.hit}% của ${nf(q.past.n, 0)} lần, còn lại giá đi ra ngoài.`),
+      q.thin && h('p.para', null, h('b', null, 'Lưu ý: '), 'mã này giao dịch ít, dải giá kém chắc chắn hơn các mã lớn.'),
+      h('p.note.para', null, `Mô hình chỉ dùng giá quá khứ đến ${asOf(q.day)}, chưa tính tin tức hay kết quả kinh doanh. Thông tin tham khảo, không phải khuyến nghị mua bán.`))];
+}
+const STEP = {waiting: 'Chờ', queued: 'Chờ lượt', running: 'Đang làm', done: 'Xong', failed: 'Lỗi', stopped: 'Đã dừng'};
+const techWait = (f, act) => h('section', null, h('p', null, f.wait), h('ol.panelists', null, f.steps.map(s => h('li.' + s.status, null, h('b', null, s.role), h('span', null, STEP[s.status] || s.status), s.status === 'running' && s.log && h('small', null, s.log)))),
+  h('div.acts2', null, h('button.act.alt', {onclick: async () => { if (await sure('Dừng AI Technical Agent?')) act('stop'); }}, 'Dừng')));
+function techView(f) {
+  const board = BOARD(h, {bars: f.bars, slots: f.slots, drawings: f.drawings}), ways = f.drawings.filter(d => d.t === 'path'), n = v => nf(v, f.bars.at(-1)[4] < 1000 ? 2 : 0);
+  return [f.headline && h('section', null, h('p.lead', null, f.headline)), h('div.boardbox', null, board.el, zoomer(board)),
+    h('section', null, f.error && h('p.error', null, f.error), ways.length > 0 && [h('h2', null, `Kịch bản ${SPAN[f.h]} tới`), ways.map(w => h('div.rule', null, h('span', null, w.name, h('small', null, w.main ? ' (đường liền)' : ' (đường đứt)')), h('b', null, `${n(w.p.at(-1)[1])}, ${w.chance}%`), h('div.track', null, h('i', {style: `width:${+w.chance}%;background:var(${w.main ? '--gold' : '--soft'})`}))))]),
+    f.plan?.length > 0 && h('section', null, h('h2', null, 'Kế hoạch hành động'), h('ul.says', null, f.plan.map(([k, v]) => h('li', null, h('b', null, k + ': '), v)))),
+    h('section', null, h('p.note', null, `Giá tới ${asOf(f.bars.at(-1)[0])}. Phần trăm là đánh giá của agent từ mức đồng thuận năm trường phái, chưa được kiểm chứng trên quá khứ như dải giá của Quant AI. Thông tin tham khảo.`),
+      h('div.acts2', null, h('button.act.alt', {onclick: () => open({name: 'quant', run: f.run})}, icon('team'), 'Xem báo cáo từng agent'))),
+    f.html && h('section', {class: 'plainart'}, h('h2', null, 'Báo cáo tổng hợp'), markdown(f.html))];
+}
+function castOne(page) {
+  let f = page.data;
+  const again = async mode => { try { const x = await api('casts', {symbol: f.symbol, h: f.h, tf: f.tf, mode, text: f.text}); stack.pop(); open({name: 'castOne', id: x.id}); } catch (e) { sheet('Chưa gửi được', h('div.in', null, h('p', null, e.message))); } };
+  const act = async what => { try { await api(`casts/${f.id}/${what}`, {}); clearTimeout(timer); if (alive(page)) get(); } catch (e) { sheet('Chưa làm được', h('div.in', null, h('p', null, e.message))); } };
+  const render = () => {
+    if (f.mode === 'tech' && f.status !== 'done') {
+      paint(backLink(), castHead(f), f.status === 'waiting' ? techWait(f, act) : h('section', null, h('p.error', null, f.error), h('p.note', null, 'Chạy tiếp sẽ giữ lại phần các agent đã làm xong.'), h('div.acts2', null, h('button.act', {onclick: () => act('resume')}, 'Chạy tiếp'), h('button.act.alt', {onclick: () => again('quant')}, 'Hỏi Quant AI'))));
+      return;
+    }
+    if (f.mode === 'tech') { paint(backLink(), castHead(f), techView(f)); return; }
+    if (master() && f.mode === 'human' && (f.status === 'waiting' || page.edit)) return castEdit(page, f);
+    if (f.status === 'waiting') { paint(backLink(), castHead(f), h('section', null, h('div.heard', null, f.wait), f.mode === 'quant' && h('div.typing', {role: 'status', 'aria-label': 'Quant AI đang phân tích'}, h('i'), h('i'), h('i')))); return; }
+    if (f.status === 'failed') { paint(backLink(), castHead(f), h('section', null, h('p.error', null, f.error), h('div.acts2', null, h('button.act', {onclick: () => again('quant')}, 'Thử lại'), h('button.act.alt', {onclick: () => again('human')}, icon('user'), master() ? 'Tự vẽ dự báo' : 'Nhờ chuyên viên')))); return; }
+    if (f.mode === 'quant') { paint(backLink(), castHead(f), !master() && h('section', null, h('div.heard', null, f.wait)), quantView(f), h('section', null, h('button.act', {onclick: () => again('human')}, icon('user'), master() ? 'Tự vẽ dự báo mã này' : 'Nhờ chuyên viên dự báo thêm'))); return; }
+    const board = BOARD(h, {bars: f.bars, slots: f.slots, drawings: f.drawings});
+    paint(backLink(), castHead(f), h('div.boardbox', null, board.el, zoomer(board)), f.html && h('section', {class: 'plainart'}, h('h2', null, 'Nhận định'), markdown(f.html)),
+      h('section', null, h('p.note', null, `Giá tới ${asOf(f.bars.at(-1)[0])}; phần nền sáng bên phải là tương lai. Dự báo là quan điểm cá nhân của chuyên viên tại thời điểm gửi, không bảo đảm kết quả.`),
+        h('div.acts2', null, master() ? h('button.act', {onclick: () => { page.edit = true; castOne(page); }}, icon('pen'), 'Sửa dự báo') : h('button.act', {onclick: () => askXsigma({text: `Về dự báo ${bare(f.symbol)} ${SPAN[f.h]} tới: `, items: [{kind: 'chart', symbol: f.symbol}]})}, icon('chat'), 'Hỏi thêm chuyên viên'))));
+  };
+  const get = async () => {
+    try {
+      const got = await api('casts/' + page.id);
+      if (!alive(page)) return;
+      const news = !f || got.status !== f.status || got.answered !== f.answered || JSON.stringify(got.steps) !== JSON.stringify(f.steps);
+      f = page.data = got;
+      if (news && !(page.edit && page.open)) { render(); settle(page); pulse(); }
+      if (f.status === 'waiting' && !(master() && f.mode === 'human')) timer = setTimeout(get, document.hidden ? 15000 : f.mode === 'quant' ? 1500 : f.mode === 'tech' ? 5000 : 12000);
+    } catch (e) { if (!f) fail(page, e); else timer = setTimeout(get, 8000); }
+  };
+  if (f) render(); else paint(backLink(), wait());
+  get();
+}
+const TOOLSET = [['', 'Chọn, kéo', '<path d="M5 3l14 8-6 2-2 6z"/>'], ['line', 'Xu hướng', '<path d="M4 19L20 5"/><circle cx="4" cy="19" r="2"/><circle cx="20" cy="5" r="2"/>'],
+  ['channel', 'Kênh giá', '<path d="M3 15L17 4M7 20L21 9"/>'], ['support', 'Hỗ trợ', '<path d="M3 18h18M7 6l5 6 5-6"/>'], ['resist', 'Kháng cự', '<path d="M3 6h18M7 18l5-6 5 6"/>'],
+  ['bars', 'Bars pattern', '<path d="M6 4v14M4 7h4v7H4zM12 7v13M10 10h4v7h-4zM18 3v13M16 6h4v6h-4z"/>']];
+const HINTS = {'': 'Chạm một hình để sửa. Kéo nền để xem quá khứ, chụm hai ngón để phóng to.', line: ['Chạm điểm đầu.', 'Chạm điểm cuối, có thể kéo sang phần tương lai.'], channel: ['Chạm điểm đầu của cạnh thứ nhất.', 'Chạm điểm cuối của cạnh thứ nhất.', 'Chạm một điểm trên cạnh đối diện.'],
+  support: ['Chạm mức giá hỗ trợ.'], resist: ['Chạm mức giá kháng cự.'], bars: ['Chạm nến đầu của đoạn muốn chép.', 'Chạm nến cuối của đoạn. Bản sao sẽ nối vào sau nến hiện tại.']};
+async function castEdit(page, f) { // chủ app vẽ rồi gửi
+  const store = 'ft.cast.' + f.id;
+  page.open = true;
+  let saved = null;
+  try { saved = JSON.parse(memory.get(store, 'null')); } catch { /* bản nháp hỏng: bỏ */ }
+  let bars = f.status === 'done' ? f.bars : null, slots = f.slots;
+  paint(backLink(), castHead(f), wait('Đang lấy giá…'));
+  if (!bars) try { ({bars, slots} = await api(`bars/${encodeURIComponent(f.symbol)}?tf=${f.tf}`)); } catch (e) { fail(page, e); return; }
+  if (!alive(page)) return;
+  if (bars.length < 30) { paint(backLink(), castHead(f), h('p.empty', null, 'Mã này chưa đủ dữ liệu giá để vẽ.')); return; }
+  const last = bars.at(-1)[0];
+  if (saved?.first && saved.first !== bars[0][0]) { // sang phiên mới: khung nến trượt, dời hình vẽ theo
+    const now = saved.first < bars[0][0] ? saved.days?.indexOf(bars[0][0]) ?? -1 : bars.findIndex(b => b[0] === saved.first), was = saved.first < bars[0][0] ? -now : now;
+    if (now < 0) saved.drawings = []; // bản nháp quá cũ, không còn nến nào chung
+    for (const d of saved.drawings) { d.p = d.p.map(p => [p[0] + was, p[1]]); if (d.t === 'bars') { d.a += was; d.b += was; } }
+    saved.drawings = saved.drawings.filter(d => d.t !== 'bars' || d.a >= 0);
+  }
+  const base = saved || {trend: f.trend || 'flat', note: f.note || '', drawings: f.drawings || []};
+  let trend = base.trend;
+  const keep = () => memory.set(store, JSON.stringify({trend, note: note.value, drawings: board.list, first: bars[0][0], days: bars.map(b => b[0])}));
+  const hint = h('p.note', {'aria-live': 'polite'}), acts = h('div.drawacts');
+  const refresh = d => {
+    const t = board.tool, x = HINTS[t];
+    hint.textContent = d ? `Đang chọn: ${board.NAMES[d.t]}. ${d.t === 'bars' ? 'Kéo thân để dời, kéo chấm tròn cuối để đổi độ cao và độ dài.' : 'Kéo chấm tròn để chỉnh, kéo đường để dời.'}` : Array.isArray(x) ? x[board.part] : x;
+    for (const b of tools.children) b.setAttribute('aria-pressed', String(b.dataset.t === t));
+    const b = (t, go, off) => h('button', {onclick: go, disabled: off}, t);
+    acts.replaceChildren(...[b('Hoàn tác', () => board.undo(), !board.canUndo && !board.part), d?.t === 'bars' && b('Lật dọc', () => board.turn('flip')), d?.t === 'bars' && b('Lật ngang', () => board.turn('mirror')), d && b('Xoá hình', () => board.remove()),
+      !d && board.list.length > 0 && b('Xoá hết', async () => { if (await sure('Xoá mọi hình đã vẽ?')) board.clear(); })].filter(Boolean));
+  };
+  const board = BOARD(h, {bars, slots, room: slots ? f.h * slots.length : 0, drawings: base.drawings, edit: true, onchange: () => { keep(); warn(); }, onselect: d => refresh(d)});
+  const tools = h('div.drawtools', {role: 'toolbar', 'aria-label': 'Công cụ vẽ'}, TOOLSET.map(([t, name, path]) => h('button', {'data-t': t, onclick: () => board.use(t)}, pic(`<svg class="ico" viewBox="0 0 24 24">${path}</svg>`), name)));
+  const note = h('textarea', {rows: 5, maxlength: 8000, placeholder: 'Lý do dự báo, vùng nên hành động, mốc nào thì dự báo sai', oninput: () => { keep(); warn(); }}); note.value = base.note;
+  const error = h('p.error', {role: 'alert', hidden: true}), warn = t => { error.textContent = t || ''; error.hidden = !t; };
+  const send = h('button.act', {onclick: async () => {
+    if (!board.list.length && !note.value.trim()) { warn('Anh vẽ ít nhất một hình hoặc viết nhận định trước khi gửi.'); return; }
+    send.disabled = true; warn();
+    try { page.data = await api(`casts/${f.id}/answer`, {trend, note: note.value, first: bars[0][0], last, drawings: board.list}); memory.set(store, 'null'); page.edit = page.open = false; if (alive(page)) { castOne(page); scrollTo(0, 0); } pulse(); }
+    catch (e) { warn(e.message); send.disabled = false; }
+  }}, icon(f.mine ? 'check' : 'send'), f.mine ? 'Lưu dự báo' : f.status === 'done' ? 'Gửi bản sửa cho khách' : 'Gửi cho khách');
+  paint(backLink(), castHead(f), tools, h('div.boardbox', null, board.el, zoomer(board)), h('div.pad.drawbar', null, hint, acts),
+    h('section', null, h('h2', null, 'Xu hướng dự báo'), chips(Object.entries(TREND).map(([k, v]) => [k, v[2]]), trend, k => { trend = k; keep(); }, 'seg'), h('label.field', null, h('span', null, 'Nhận định gửi kèm'), note), error, h('div.acts2', null, send)));
+  board.use('');
 }
 
 /* ---------- Dashboard ---------- */
@@ -693,9 +885,10 @@ function access(page) {
       h('div.meta', null, h('span', null, g.status === 'pending' ? 'Yêu cầu ' + ago(g.at) : g.seen ? 'Xem lần cuối ' + ago(g.seen) : 'Chưa mở app')),
       h('div.acts2', {style: 'margin-top:10px'}, g.status === 'pending' && h('button.act', {onclick: act(g, 'approve', `Cho ${g.who} xem danh mục của ${g.name}?`)}, icon('check'), 'Duyệt'),
         h('button.act.alt', {onclick: act(g, 'revoke', g.status === 'pending' ? `Từ chối ${g.who}?` : `Thu hồi quyền xem của ${g.who}?`)}, icon('cross'), g.status === 'pending' ? 'Từ chối' : 'Thu hồi')));
+    const pro = p => choose(`Gói Pro của ${p.who}`, [...[1, 3, 6, 12].map(m => [String(m), `Thêm ${m} tháng`, 'Nối sau phần còn lại, bot sẽ báo cho khách', 'calendar']), ...(p.plan.kind === 'pro' ? [['0', 'Tắt Pro', 'Khoá ngay nếu tháng miễn phí đã hết', 'cross']] : [])], '', async m => { if (await sure(m === '0' ? `Tắt Pro của ${p.who}?` : `Mở Pro thêm ${m} tháng cho ${p.who}?`)) put(`clients/${p.tg}/pro`, {months: +m}); });
     const person = p => h('div.item', null, h('b', null, p.who), h('p', null, p.books.length ? p.books.join(', ') + (p.own ? ', có danh mục tự nhập' : '') : `Khách mới, tự nhập ${p.symbols} mã.`),
-      h('div.meta', null, h('span', null, p.seen ? 'Xem lần cuối ' + ago(p.seen) : 'Chưa mở app')),
-      h('div.acts2', {style: 'margin-top:10px'}, h('button.act.alt', {onclick: () => open({name: 'xchat', tg: p.tg})}, icon('chat'), 'Nhắn'),
+      h('div.meta', null, h('span', null, p.seen ? 'Xem lần cuối ' + ago(p.seen) : 'Chưa mở app')), h('p.note', null, 'Dự báo: ' + (p.plan.kind === 'new' ? 'chưa hỏi câu nào' : planText(p.plan)), p.plan.asked && h('b', null, '. Muốn nâng cấp Pro')),
+      h('div.acts2', {style: 'margin-top:10px'}, h('button.act' + (p.plan.asked ? '' : '.alt'), {onclick: () => pro(p)}, icon('spark'), p.plan.kind === 'pro' ? 'Gói Pro' : 'Mở Pro'), h('button.act.alt', {onclick: () => open({name: 'xchat', tg: p.tg})}, icon('chat'), 'Nhắn'),
         p.own && h('button.act.alt', {onclick: () => open({name: 'client', id: p.own, who: p.who})}, icon('pie'), 'Danh mục'),
         p.own && h('button.act.alt', {onclick: act({id: p.gid}, 'revoke', `Thu hồi quyền của ${p.who}? Người này sẽ không vào lại được bằng link dùng thử.`)}, icon('cross'), 'Thu hồi')));
     const wait1 = grants.filter(g => g.status === 'pending'), on = grants.filter(g => g.status !== 'pending' && !g.pid.startsWith('me-'));
@@ -706,7 +899,7 @@ function access(page) {
       h('section', null, h('h2', null, 'Link cho khách mới'), h('p', null, c.trial.on ? 'Gửi link này cho người chưa có danh mục trong sổ. Nhiều người dùng chung được, vào ngay và tự nhập danh mục.' : 'Đang tắt. Bật lên để có link gửi cho người chưa có danh mục trong sổ.'), box,
         h('div.acts2', null, c.trial.on ? [copy, h('button.act.alt', {onclick: async () => await sure('Đổi sang link mới? Link cũ sẽ không vào được nữa, ai đã vào thì vẫn dùng bình thường.') && put('trial', {on: true, renew: true})}, 'Đổi link'), h('button.act.alt', {onclick: () => put('trial', {on: false})}, 'Tắt link')]
           : h('button.act', {onclick: () => put('trial', {on: true})}, icon('link'), 'Bật link')), h('p.note', null, 'Khách đang có trong sổ thì vẫn mời từ trang danh mục của họ, để gắn đúng tài khoản.')),
-      c.people.length > 0 && [h('section', null, h('h2', null, `${c.people.length} người đang dùng`)), c.people.map(person)],
+      c.people.length > 0 && [h('section', null, h('h2', null, `${c.people.length} người đang dùng`)), [...c.people].sort((a, b) => !!b.plan.asked - !!a.plan.asked).map(person)],
       on.length > 0 && [h('section', null, h('h2', null, `${on.length} quyền xem danh mục trong sổ`)), on.map(row)]);
   };
   if (page.data) render(); else paint(backLink(), wait());
@@ -799,7 +992,7 @@ const tools = id => h('section', null, h('h2', null, 'Công cụ phân tích'), 
   .map(([k, name]) => h('button', {onclick: () => open({name: 'desk', id, tab: k})}, name))));
 
 window.quantFrame = {isDeep: false, back: null, theme: null, forward: (run, step, title) => sendTo({items: [{kind: 'report', run, step, title}]}), deep(on) { this.isDeep = on; backButton(); }};
-function quant() { if (!quantBox.firstChild) quantBox.append(h('iframe', {src: '/quant/', title: 'QuantTrading'})); }
+function quant(page) { if (page.run || !quantBox.firstChild) quantBox.replaceChildren(h('iframe', {src: '/quant/' + (page.run ? '?run=' + encodeURIComponent(page.run) : ''), title: 'QuantTrading'})); }
 
 /* ---------- AI Chat ---------- */
 const MODELS = [['opus', 'Opus', 'Sâu nhất, tốn quota nhất', 'crown'], ['sonnet', 'Sonnet', 'Cân bằng, dùng hằng ngày', 'spark'], ['haiku', 'Haiku', 'Nhanh, câu hỏi tra cứu', 'bolt']];
@@ -1054,9 +1247,9 @@ function xchat(page) {
   api(url).then(r => { if (!alive(page)) return; spin.remove(); if (r.person) head(r.person); pulse(); take(r, true); timer = setTimeout(tick, 3000); if (page.focus) { page.focus = false; text.focus(); } })
     .catch(e => { if (alive(page)) spin.textContent = e.message; });
 }
-function pickSymbol(done) {
+function pickSymbol(done, title = 'Biểu đồ mã nào?') {
   const hits = h('div'), input = h('input', {placeholder: 'Gõ mã, ví dụ FPT', 'aria-label': 'Mã', autocomplete: 'off', autocapitalize: 'characters', oninput: () => hits.replaceChildren(...search(input.value).map(([s, n]) => h('button.line.two', {onclick: () => { el.close(); done({kind: 'chart', symbol: s}); }}, h('span', null, h('b', null, s.replace(/^G-/, '')), h('small', null, n)), icon('candles'))))});
-  const el = sheet('Biểu đồ mã nào?', h('div.in', null, h('label.field', {style: 'margin-top:0'}, input)), hits);
+  const el = sheet(title, h('div.in', null, h('label.field', {style: 'margin-top:0'}, input)), hits);
   input.focus();
 }
 async function pickReport(done) {
@@ -1070,10 +1263,11 @@ async function pickReport(done) {
 const TOUR = () => {
   const guest = !!me.own;
   return [
-    {tab: 'mine', title: 'Chào anh/chị', text: `Xem nhanh ${guest ? 6 : 7} chỗ hay dùng nhất, chưa tới một phút. Muốn xem lại lúc nào thì bấm dấu ? ở góc trên.`, next: 'Bắt đầu'},
+    {tab: 'mine', title: 'Chào anh/chị', text: `Xem nhanh ${guest ? 7 : 8} chỗ hay dùng nhất, chưa tới một phút. Muốn xem lại lúc nào thì bấm dấu ? ở góc trên.`, next: 'Bắt đầu'},
     guest ? {tab: 'mine', at: '.act', title: 'Danh mục của anh/chị', text: 'Nhập mã, số cổ phiếu và giá vốn. App tính lãi lỗ theo giá mới nhất và tỷ trọng từng ngành.'}
       : {tab: 'mine', at: '.hall', title: 'Danh mục của anh/chị', text: 'Giá trị, lãi lỗ hôm nay và lãi lỗ tạm tính, theo giá mới nhất. Kéo xuống để xem từng mã.'},
     !guest && {tab: 'mine', at: '.tools', title: 'Soi kỹ danh mục', text: 'Mỗi nút mở một góc nhìn: tỷ trọng ngành, hiệu quả, rủi ro.'},
+    {tab: 'cast', at: '.composer .card', title: 'Dự báo', text: 'Hỏi về một mã rồi chọn Con người để chuyên viên vẽ dự báo, hoặc Quant AI để mô hình tính vùng giá.'},
     {tab: 'dash', at: '.hall', title: 'Thị trường', text: 'Chỉ số, mã nổi bật và khối ngoại. Trong bản đồ ngành, chạm một ngành để xem từng mã.'},
     {tab: 'news', at: '.subs', title: 'Tin tức', text: 'Tin mới tự cập nhật mỗi phút. Mục Bản tin có nhận định buổi sáng, tổng kết phiên trưa và phiên chiều.'},
     {tab: 'signals', at: '', title: 'Tín hiệu', text: 'Khuyến nghị chuyên viên gửi: giá vào, dừng lỗ, mục tiêu và giá đang ở đâu.'},
@@ -1138,14 +1332,15 @@ function tour(after) {
 }
 
 /* ---------- mở app ---------- */
-const PAGES = {dash, news, book, signals, quant, desk, chat, xchat, doc, mine, symbol: symbolPage, client, access, paper, brief, ips, ipsQueue};
+const PAGES = {cast, castOne, dash, news, book, signals, quant, desk, chat, xchat, doc, mine, symbol: symbolPage, client, access, paper, brief, ips, ipsQueue};
 function badge() {
   for (const b of nav.querySelectorAll('.badge')) b.remove();
   if (beat?.unread) nav.querySelector(master() ? '[data-tab=chat]' : '[data-tab=xchat]')?.append(h('span.badge', {'aria-label': beat.unread + (master() ? ' khách có tin mới' : ' tin mới')}, String(beat.unread)));
+  if (beat?.casts) nav.querySelector('[data-tab=cast]')?.append(h('span.badge', {'aria-label': beat.casts + (master() ? ' khách chờ dự báo' : ' dự báo mới')}, String(beat.casts)));
   if (me.pending) nav.querySelector('[data-tab=book]')?.append(h('span.badge', {'aria-label': me.pending + ' khách chờ duyệt'}, String(me.pending)));
 }
 /* Mỗi phút hỏi một lần: sổ mới, khuyến nghị mới, bản tin mới thì trang đang mở tự đổi theo */
-const LIVE = {book: ['mine', 'client', 'book', 'desk', 'ips', 'ipsQueue'], signals: ['signals'], brief: ['dash', 'news']};
+const LIVE = {casts: ['cast'], book: ['mine', 'client', 'book', 'desk', 'ips', 'ipsQueue'], signals: ['signals'], brief: ['dash', 'news']};
 async function pulse() {
   if (document.hidden) return;
   let now;
@@ -1164,17 +1359,18 @@ document.addEventListener('visibilitychange', pulse);
 (async () => {
   tg?.ready(); tg?.expand(); tg?.disableVerticalSwipes?.(); theme(); tg?.onEvent('themeChanged', theme); tg?.BackButton?.onClick(back);
   try { me = await api('me'); } catch (e) { paint(h('div.empty', null, h('p', null, e.message))); return; }
-  nav.replaceChildren(...roots().map(t => h('button', {'data-tab': t, onclick: () => tab(t)}, icon(TABS[t][0]), master() ? TABS[t][1] : {mine: 'Danh mục', dash: 'Thị trường', news: 'Tin tức', signals: 'Tín hiệu', xchat: 'Xsigma Chat'}[t])));
+  nav.replaceChildren(...roots().map(t => h('button', {'data-tab': t, onclick: () => tab(t)}, icon(TABS[t][0]), master() ? TABS[t][1] : {cast: 'Dự báo', mine: 'Danh mục', dash: 'Thị trường', news: 'Tin tức', signals: 'Tín hiệu', xchat: 'Xsigma Chat'}[t])));
   badge(); command(); nav.hidden = cmd.hidden = false;
-  api('symbols').then(s => { symbols = s; }).catch(() => {});
+  named = api('symbols').then(s => { symbols = s; }).catch(() => {});
   const q = new URLSearchParams(location.search);
   if (q.get('chat')) { open({name: 'chat', id: q.get('chat')}); return; }
   if (q.get('xchat')) { stack = master() ? [{name: 'chat', sub: 'people'}] : []; open({name: 'xchat', tg: master() ? +q.get('xchat') : me.id}); pulse(); return; }
   open({name: roots()[0]}); pulse();
+  if (q.get('cast')) open({name: 'castOne', id: q.get('cast')});
   if (q.get('brief')) { stack = [{name: 'news', sub: 'brief'}]; open({name: 'brief', id: q.get('brief')}); }
   if (master() && q.get('ips')) { stack = [{name: 'ipsQueue'}]; open({name: 'ips', id: q.get('ips')}); }
   const askIps = () => { if (me.noIps?.length) { const pid = me.noIps[0]; api('portfolio/' + encodeURIComponent(pid)).then(d => sheetEl || ipsForm(pid, d.name, () => open({name: 'ips', id: pid}))).catch(() => {}); } };
-  if (!master() && me.portfolios.length && !q.get('brief') && !memory.get(toured(), '')) tour(askIps); else askIps(); // khách tới từ một tin của bot thì để lần sau
+  if (!master() && me.portfolios.length && !q.get('brief') && !q.get('cast') && !memory.get(toured(), '')) tour(askIps); else askIps(); // khách tới từ một tin của bot thì để lần sau
   if (master() && q.get('access')) { stack = [{name: 'book'}]; open({name: 'access'}); }
 })();
 }
